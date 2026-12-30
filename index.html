@@ -15,6 +15,7 @@
       --carousel-scale: 1;
       --badge-scale: 1;
       --history-scale: 1;
+      --dock-scale: 1;
       --font-size: 16px;
     }
 
@@ -240,6 +241,8 @@
       padding: 12px;
       color: #e2e8f0;
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
+      transform: scale(var(--dock-scale));
+      transform-origin: top right;
       z-index: 50;
       display: none;
     }
@@ -416,6 +419,10 @@
           <span class="text-slate-400">Font Size</span>
           <input id="font-size-slider" type="range" min="12" max="24" step="1" value="16" />
         </label>
+        <label class="flex flex-col gap-0.5 col-span-2">
+          <span class="text-slate-400">Menu Scale (H Dock)</span>
+          <input id="dock-scale-slider" type="range" min="0.7" max="1.6" step="0.05" value="1" />
+        </label>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <label class="flex items-center justify-between bg-slate-900 px-2 py-1 rounded border border-slate-700">
@@ -517,6 +524,7 @@
       const carouselScaleSlider = document.getElementById('carousel-scale-slider');
       const badgeScaleSlider = document.getElementById('badge-scale-slider');
       const historyScaleSlider = document.getElementById('history-scale-slider');
+      const dockScaleSlider = document.getElementById('dock-scale-slider');
       const fontSizeSlider = document.getElementById('font-size-slider');
       const borderColorInput = document.getElementById('border-color-input');
       const bgColorInput = document.getElementById('bg-color-input');
@@ -689,6 +697,7 @@
           if (typeof s.carouselScale === 'number') carouselScaleSlider.value = s.carouselScale;
           if (typeof s.badgeScale === 'number') badgeScaleSlider.value = s.badgeScale;
           if (typeof s.historyScale === 'number') historyScaleSlider.value = s.historyScale;
+          if (typeof s.dockScale === 'number') dockScaleSlider.value = s.dockScale;
           if (typeof s.fontSize === 'number') fontSizeSlider.value = s.fontSize;
           if (s.borderColor) borderColorInput.value = s.borderColor;
           if (s.bgColor) bgColorInput.value = s.bgColor;
@@ -723,6 +732,7 @@
           carouselScale: Number(carouselScaleSlider.value) || 1,
           badgeScale: Number(badgeScaleSlider.value) || 1,
           historyScale: Number(historyScaleSlider.value) || 1,
+          dockScale: Number(dockScaleSlider.value) || 1,
           fontSize: Number(fontSizeSlider.value) || 16,
           borderColor: borderColorInput.value,
           bgColor: bgColorInput.value,
@@ -750,6 +760,7 @@
         document.documentElement.style.setProperty('--carousel-scale', carouselScaleSlider.value);
         document.documentElement.style.setProperty('--badge-scale', badgeScaleSlider.value);
         document.documentElement.style.setProperty('--history-scale', historyScaleSlider.value);
+        document.documentElement.style.setProperty('--dock-scale', dockScaleSlider.value);
         document.documentElement.style.setProperty('--font-size', `${fontSizeSlider.value}px`);
         document.documentElement.style.setProperty('--border-color', borderColorInput.value);
         document.documentElement.style.setProperty('--bg-color', hexToRgba(bgColorInput.value, 0.93));
@@ -1090,10 +1101,14 @@
           }
         }
 
-        // Unwrap Streamer.bot Custom / General event envelope
-        if (data && data.event && data.data) {
+        // Unwrap Streamer.bot Custom / General event envelope (supports double-nested data.data)
+        while (data && typeof data === 'object' && data.data !== undefined && !data.type && !data.action) {
           if (typeof data.data === 'string') {
-            try { data = JSON.parse(data.data); } catch (e) { return; }
+            try {
+              data = JSON.parse(data.data);
+            } catch (e) {
+              return;
+            }
           } else {
             data = data.data;
           }
@@ -1122,14 +1137,22 @@
         // Event Triggers
         if (data.type === 'tip') {
           const amount = Number(data.amount) || 0;
-          if (amount >= (Number(minTipInput.value) || 10)) {
+          const minTip = Number(minTipInput.value) || 10;
+          if (amount >= minTip) {
             enqueueEvent({ username: data.username || 'Anonymous', eyebrow: `$${amount} Tip` });
+          } else {
+            addLog('system', 'Tip below min:', `$${amount} < $${minTip}`);
           }
         } else if (data.type === 'gift' || data.type === 'giftsub') {
           const count = Number(data.count || data.amount) || 0;
-          if (count >= (Number(minGiftInput.value) || 2)) {
+          const minGift = Number(minGiftInput.value) || 2;
+          if (count >= minGift) {
             enqueueEvent({ username: data.username || 'Anonymous', eyebrow: `${count} Gift Subs` });
+          } else {
+            addLog('system', 'Gift below min:', `${count} < ${minGift}`);
           }
+        } else {
+          addLog('system', 'WS Parsed (unhandled):', JSON.stringify(data).slice(0, 140));
         }
       }
 
@@ -1196,7 +1219,7 @@
       // Settings Listeners
       [
         positionSelect, autohideInput, carouselScaleSlider, badgeScaleSlider,
-        historyScaleSlider, fontSizeSlider, borderColorInput, bgColorInput,
+        historyScaleSlider, dockScaleSlider, fontSizeSlider, borderColorInput, bgColorInput,
         alwaysVisibleCheck, minTipInput, minGiftInput, sfxCheck,
         wheelEnabledCheck, ttsCheck, wsUrlInput
       ].forEach((el) => {
