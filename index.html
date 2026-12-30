@@ -228,7 +228,7 @@
     #control-dock {
       position: fixed;
       right: 12px;
-      bottom: 12px;
+      top: 12px;
       width: 320px;
       max-width: calc(100vw - 24px);
       max-height: 68vh;
@@ -464,7 +464,7 @@
         'Find a rooftop, overlook, or cool mural to show chat',
         "Compliment a stranger's outfit or dog",
         'Ask a local for their favorite hidden food spot',
-        'Tip a subway or street performer $1',
+        'Mack will gift a sub to winner or community',
         'Say "Have a great day!" to the next 3 people you pass',
         'Ask a bodega worker what their best-selling item is',
         'No talking for 2 minutes (silent city vibes)',
@@ -583,6 +583,25 @@
             osc.connect(gain).connect(audioCtx.destination);
             osc.start(t);
             osc.stop(t + 0.36);
+          });
+        } catch (e) {}
+      }
+
+      function playAlertChime() {
+        if (!sfxCheck.checked) return;
+        try {
+          ensureAudio();
+          [660, 880].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const t = audioCtx.currentTime + i * 0.1;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.1, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.24);
           });
         } catch (e) {}
       }
@@ -846,6 +865,7 @@
         }
         eventQueue.push(ev);
         addLog('trigger', `Queued (${ev.eyebrow}):`, ev.username);
+        playAlertChime();
         flashAwardedBadge();
       }
 
