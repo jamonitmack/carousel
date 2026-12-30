@@ -1020,6 +1020,7 @@
         if (isHistoryVisible) {
           isQueueVisible = false;
           queuePanel.classList.remove('visible');
+          carouselShell.classList.remove('visible');
           historyPanel.classList.add('visible');
         } else {
           historyPanel.classList.remove('visible');
@@ -1143,7 +1144,7 @@
           const act = String(data.action).toLowerCase();
           if (act === 'show' || act === 'showwheel') return window.toggleWheelVisibility();
           if (act === 'spin' || act === 'spinwheel') return window.manualSpin(data.winIndex, data.seed);
-          if (act === 'hide' || act === 'hidewheel') return window.hideOverlay();
+          if (act === 'hide' || act === 'hidewheel') return window.hideOverlay(true);
           if (act === 'history' || act === 'rewards') return window.toggleHistory();
           if (act === 'showhistory' || act === 'showrewards') return window.showHistory(true);
           if (act === 'hidehistory' || act === 'hiderewards') return window.showHistory(false);
@@ -1189,7 +1190,7 @@
       window.toggleWheelVisibility = () => {
         if (isSpinning) return;
         if (carouselShell.classList.contains('visible')) {
-          window.hideOverlay();
+          window.hideOverlay(true);
           addLog('trigger', 'Wheel hidden (!showwheel)');
         } else {
           window.showNext();
@@ -1338,9 +1339,9 @@
         }
       }
 
-      window.hideOverlay = () => {
+      window.hideOverlay = (force = false) => {
         clearTimeout(hideTimer);
-        if (!alwaysVisibleCheck.checked) {
+        if (force || !alwaysVisibleCheck.checked) {
           carouselShell.classList.remove('visible');
         }
       };
