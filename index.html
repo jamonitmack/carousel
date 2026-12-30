@@ -840,7 +840,7 @@
           historyList.innerHTML = '<div class="text-slate-400 italic text-center py-4">No rewards spun yet.</div>';
           return;
         }
-        historyLog.slice(0, 30).forEach(entry => {
+        historyLog.slice(0, 30).forEach((entry, idx) => {
           const row = document.createElement('div');
           const doneClass = entry.done ? 'opacity-60 border-emerald-500/40' : 'border-slate-700';
           const textClass = entry.done ? 'line-through text-emerald-300' : 'text-amber-200';
@@ -848,7 +848,7 @@
           row.className = `p-2 rounded-xl bg-slate-900/90 border ${doneClass}`;
           row.innerHTML = `
             <div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
-              <span class="font-bold text-sky-300">${entry.username}${badge}</span>
+              <span class="font-bold text-sky-300">#${idx + 1} · ${entry.username}${badge}</span>
               <span>${entry.time}</span>
             </div>
             <div class="font-bold ${textClass}">${entry.reward}</div>
@@ -856,6 +856,15 @@
           historyList.appendChild(row);
         });
       }
+
+      window.clearDoneRewards = () => {
+        const before = historyLog.length;
+        historyLog = historyLog.filter(entry => !entry.done);
+        const removed = before - historyLog.length;
+        localStorage.setItem(STORAGE_HISTORY, JSON.stringify(historyLog.slice(0, 100)));
+        renderHistory();
+        addLog('trigger', 'Cleared Done:', `${removed} reward${removed === 1 ? '' : 's'} removed`);
+      };
 
       window.markNextDone = () => {
         const target = historyLog.find(entry => !entry.done);
@@ -888,9 +897,6 @@
         isAwardedManuallyHidden = true;
         awardedBadge.classList.remove('visible');
         addLog('system', 'Awarded badge hidden');
-      };
-      window.hideAwardedBadge = () => {
-        awardedBadge.classList.remove('visible');
       };
 
       function enqueueEvent(ev) {
@@ -1150,6 +1156,7 @@
           if (act === 'toggleenabled' || act === 'togglewheelenabled') return window.toggleWheelEnabled();
           if (act === 'show' || act === 'showwheel') return window.toggleWheelVisibility();
           if (act === 'hide' || act === 'hidewheel') return window.hideOverlay(true);
+          if (act === 'hideawards' || act === 'hideawarded' || act === 'hidebadge') return window.hideAwardedBadge();
           if (act === 'spin' || act === 'spinwheel') {
             const wIdx = typeof data.winIndex === 'number' ? data.winIndex : null;
             const seed = data.seed !== undefined ? data.seed : null;
@@ -1158,7 +1165,8 @@
           if (act === 'history' || act === 'rewards') return window.toggleHistory();
           if (act === 'queue') return window.toggleQueue();
           if (act === 'done' || act === 'donewheel' || act === 'markdone') return window.markNextDone();
-          if (act === 'clearqueue' || act === 'resetqueue') return window.clearQueue();
+          if (act === 'cleardone' || act === 'cleardonewheel' || act === 'clearhistorydone') return window.clearDoneRewards();
+          if (act === 'clearqueue' || act === 'resetqueue' || act === 'resetq') return window.clearQueue();
         }
 
         // Event Triggers
