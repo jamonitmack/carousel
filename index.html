@@ -815,26 +815,36 @@
         const safeText = String(text || '').slice(0, 180);
         const mp3Url = `https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=${encodeURIComponent(safeText)}`;
 
-        try {
-          ttsAudio.pause();
-          ttsAudio.src = mp3Url;
-          ttsAudio.volume = 1;
-          const playPromise = ttsAudio.play();
-          if (playPromise && playPromise.catch) {
-            playPromise.catch((err) => {
-              addLog('error', 'MP3 TTS blocked:', err.message || 'tap screen first');
-              if ('speechSynthesis' in window) {
-                try {
-                  window.speechSynthesis.cancel();
-                  const u = new SpeechSynthesisUtterance(safeText);
-                  window.speechSynthesis.speak(u);
-                } catch (e) {}
-              }
+        const ac = ensureAudio();
+        if (ac) {
+          fetch(mp3Url)
+            .then((res) => {
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              return res.arrayBuffer();
+            })
+            .then((buf) => ac.decodeAudioData(buf))
+            .then((decoded) => {
+              const src = ac.createBufferSource();
+              src.buffer = decoded;
+              src.connect(ac.destination);
+              src.start(0);
+              addLog('system', 'TTS played via Web Audio');
+            })
+            .catch((err) => {
+              addLog('error', 'WebAudio TTS failed:', err.message || 'blocked');
+              // Fallback to HTML5 Audio if fetch/decode fails
+              try {
+                ttsAudio.pause();
+                ttsAudio.src = mp3Url;
+                ttsAudio.volume = 1;
+                const p = ttsAudio.play();
+                if (p && p.catch) p.catch((e2) => addLog('error', 'Audio fallback blocked:', e2.message || 'failed'));
+              } catch (e) {}
             });
-          }
-        } catch (e) {
-          addLog('error', 'TTS error:', e.message || 'failed');
+          return;
         }
+
+        addLog('error', 'TTS error:', 'Web Audio unavailable');
       }
 
       window.testTTS = () => {
@@ -1131,8 +1141,8 @@
         // Actions
         if (data.action) {
           const act = String(data.action).toLowerCase();
-          if (act === 'show' || act === 'showwheel') return window.showNext();
-          if (act === 'spin' || act === 'spinwheel') return window.manualSpin();
+          if (act === 'show' || act === 'showwheel') return window.toggleWheelVisibility();
+          if (act === 'spin' || act === 'spinwheel') return window.manualSpin(data.winIndex, data.seed);
           if (act === 'hide' || act === 'hidewheel') return window.hideOverlay();
           if (act === 'history' || act === 'rewards') return window.toggleHistory();
           if (act === 'showhistory' || act === 'showrewards') return window.showHistory(true);
@@ -1176,6 +1186,16 @@
       }
 
       // Show & Spin Flow
+      window.toggleWheelVisibility = () => {
+        if (isSpinning) return;
+        if (carouselShell.classList.contains('visible')) {
+          window.hideOverlay();
+          addLog('trigger', 'Wheel hidden (!showwheel)');
+        } else {
+          window.showNext();
+        }
+      };
+
       window.showNext = () => {
         if (isSpinning) return;
         clearTimeout(hideTimer);
@@ -1185,11 +1205,6 @@
           updateQueueUI();
         }
 
-        if (!activeEvent) {
-          addLog('system', 'Show skipped:', 'Reward queue is empty');
-          return;
-        }
-
         // Minimize queue / history panels while showing wheel
         if (isQueueVisible) window.showQueuePanel(false);
         if (isHistoryVisible) {
@@ -1197,15 +1212,22 @@
           historyPanel.classList.remove('visible');
         }
 
-        eventEyebrow.textContent = activeEvent.eyebrow || 'Reward';
-        eventTitle.textContent = activeEvent.username || 'Viewer';
+        if (activeEvent) {
+          eventEyebrow.textContent = activeEvent.eyebrow || 'Reward';
+          eventTitle.textContent = activeEvent.username || 'Viewer';
+          addLog('trigger', 'Loaded on wheel:', activeEvent.username);
+        } else {
+          eventEyebrow.textContent = 'Ready';
+          eventTitle.textContent = 'Waiting for Reward';
+          addLog('trigger', 'Wheel shown (!showwheel)');
+        }
+
         resultFooter.classList.add('hidden');
         clearWinnerHighlight();
         carouselShell.classList.add('visible');
-        addLog('trigger', 'Loaded on wheel:', activeEvent.username);
       };
 
-      window.manualSpin = () => {
+      window.manualSpin = (forcedWinIndex = null, forcedSeed = null) => {
         if (isSpinning) return;
 
         // Restrict spinning to only when there is a reward in queue or loaded as activeEvent
@@ -1230,14 +1252,21 @@
         resultFooter.classList.add('hidden');
         clearWinnerHighlight();
         carouselShell.classList.add('visible');
-        startSpin(activeEvent);
+        startSpin(activeEvent, forcedWinIndex, forcedSeed);
       };
 
-      function startSpin(ev) {
+      function startSpin(ev, forcedWinIndex = null, forcedSeed = null) {
         isSpinning = true;
         clearTimeout(hideTimer);
 
-        const winIdx = Math.floor(Math.random() * items.length);
+        let winIdx;
+        if (Number.isInteger(forcedWinIndex) && forcedWinIndex >= 0) {
+          winIdx = forcedWinIndex % items.length;
+        } else if (forcedSeed !== null && forcedSeed !== undefined) {
+          winIdx = Math.abs(Number(forcedSeed)) % items.length;
+        } else {
+          winIdx = Math.floor(Math.random() * items.length);
+        }
         const targetLoop = Math.max(4, REEL_LOOPS - 2);
         const targetGlobalIdx = targetLoop * items.length + winIdx;
         const startOffset = getOffsetForIndex(items.length + Math.floor(Math.random() * items.length));
