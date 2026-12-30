@@ -461,9 +461,12 @@
       <label class="flex items-center gap-2 text-[11px] text-slate-200">
         <input id="sfx-check" type="checkbox" checked class="accent-sky-400" /> Sound Effects (Web Audio)
       </label>
-      <label class="flex items-center gap-2 text-[11px] text-slate-200">
-        <input id="tts-check" type="checkbox" class="accent-sky-400" /> Read Result Aloud (TTS)
-      </label>
+      <div class="flex items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-[11px] text-slate-200">
+          <input id="tts-check" type="checkbox" class="accent-sky-400" /> Read Result Aloud (TTS)
+        </label>
+        <button onclick="window.testTTS()" class="text-[10px] px-2 py-0.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Test TTS</button>
+      </div>
     </div>
 
     <!-- WebSocket Bridge -->
@@ -545,6 +548,7 @@
       let currentOffsetY = 0;
       let ws = null;
       let audioCtx = null;
+      let ttsUnlocked = false;
       let confettiParticles = [];
       let confettiAnimId = null;
 
@@ -718,7 +722,7 @@
         while (eventLog.children.length > 40) eventLog.removeChild(eventLog.lastChild);
       }
 
-      // Web Audio SFX
+      // Web Audio SFX + Mobile TTS Unlock
       function ensureAudio() {
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -726,6 +730,18 @@
         }
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
         return audioCtx;
+      }
+
+      function unlockMobileAudio() {
+        ensureAudio();
+        if (!ttsUnlocked && 'speechSynthesis' in window) {
+          try {
+            const silent = new SpeechSynthesisUtterance('');
+            silent.volume = 0;
+            window.speechSynthesis.speak(silent);
+            ttsUnlocked = true;
+          } catch (e) {}
+        }
       }
 
       function playTickSound() {
@@ -784,15 +800,29 @@
         });
       }
 
-      function speakResult(text) {
-        if (!ttsCheck.checked || !('speechSynthesis' in window)) return;
+      function speakResult(text, force = false) {
+        if (!force && !ttsCheck.checked) return;
+        if (!('speechSynthesis' in window)) {
+          addLog('error', 'TTS unsupported:', 'Browser has no speechSynthesis');
+          return;
+        }
         try {
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(text);
           u.rate = 1.02;
+          u.volume = 1;
+          u.onerror = (ev) => addLog('error', 'TTS error:', ev.error || 'blocked');
           window.speechSynthesis.speak(u);
-        } catch (e) {}
+        } catch (e) {
+          addLog('error', 'TTS failed:', e.message || 'error');
+        }
       }
+
+      window.testTTS = () => {
+        unlockMobileAudio();
+        speakResult('Text to speech test working', true);
+        addLog('system', 'TTS test triggered');
+      };
 
       // Confetti
       function resizeConfetti() {
@@ -1272,6 +1302,7 @@
 
       // Mobile triple-tap hotspot handler
       mobileHotspot.addEventListener('click', () => {
+        unlockMobileAudio();
         cornerTapCount += 1;
         clearTimeout(cornerTapTimer);
         if (cornerTapCount >= 3) {
@@ -1375,6 +1406,7 @@
       }
 
       // Event Listeners
+      window.addEventListener('pointerdown', unlockMobileAudio, { once: true });
       window.addEventListener('resize', resizeConfetti);
       window.addEventListener('message', (e) => handleIncomingData(e.data));
       window.addEventListener('keydown', (e) => {
