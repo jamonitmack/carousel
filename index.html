@@ -205,7 +205,7 @@
       transform: scale(var(--history-scale));
     }
 
-    /* Control Dock (toggle with H or bottom-right gear) */
+    /* Control Dock (toggle with H or bottom-right triple-tap) */
     #control-dock {
       position: fixed;
       right: 16px;
@@ -229,6 +229,18 @@
       opacity: 0;
       pointer-events: none;
       transform: translateY(12px);
+    }
+
+    /* Invisible mobile corner tap zone (triple-tap bottom-right to open dock) */
+    #mobile-dock-hotspot {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      width: 84px;
+      height: 84px;
+      z-index: 62;
+      background: transparent;
+      cursor: pointer;
     }
 
     #dock-toggle {
@@ -328,7 +340,7 @@
     <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
       <div>
         <h2 class="text-sm font-extrabold text-white">Carousel Control Dock</h2>
-        <p class="text-[10px] text-slate-400">Press <kbd class="px-1 py-0.5 bg-slate-800 rounded border border-slate-600">H</kbd> to toggle • <kbd class="px-1 py-0.5 bg-slate-800 rounded border border-slate-600">Space</kbd> to spin</p>
+        <p class="text-[10px] text-slate-400">Press <kbd class="px-1 py-0.5 bg-slate-800 rounded border border-slate-600">H</kbd> or triple-tap bottom-right corner</p>
       </div>
       <div class="flex items-center gap-1.5 text-[11px]">
         <span id="ws-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
@@ -458,7 +470,7 @@
     <div class="space-y-2 border-t border-slate-800 pt-3">
       <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">WebSocket Bridge (Streamer.bot)</div>
       <div class="flex gap-1.5">
-        <input id="ws-url-input" type="text" value="ws://127.0.0.1:8080/" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-[11px]" />
+        <input id="ws-url-input" type="text" value="wss://tableware-mowing-enjoyable.ngrok-free.dev/" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-[11px]" />
         <button onclick="window.connectWebSocket()" class="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">Connect</button>
       </div>
     </div>
@@ -478,6 +490,9 @@
       <div id="event-log" class="max-h-28 overflow-y-auto space-y-1 bg-slate-950/70 border border-slate-800 rounded-lg p-2 text-[10px] font-mono text-slate-300"></div>
     </div>
   </div>
+
+  <!-- Invisible triple-tap hotspot for mobile (StreamBuddy) -->
+  <div id="mobile-dock-hotspot" title="Triple-tap to open Control Dock"></div>
 
   <!-- Dock Toggle Gear Button -->
   <button id="dock-toggle" onclick="window.toggleDock()" title="Toggle Control Dock (H)">⚙️</button>
@@ -533,6 +548,10 @@
       let confettiParticles = [];
       let confettiAnimId = null;
 
+      // Mobile triple-tap tracking
+      let cornerTapCount = 0;
+      let cornerTapTimer = null;
+
       // DOM refs
       const stageAnchor = document.getElementById('stage-anchor');
       const carouselShell = document.getElementById('carousel-shell');
@@ -555,6 +574,7 @@
       const queuePanelList = document.getElementById('queue-panel-list');
 
       const dock = document.getElementById('control-dock');
+      const mobileHotspot = document.getElementById('mobile-dock-hotspot');
       const dockQueueCount = document.getElementById('dock-queue-count');
       const dockQueueList = document.getElementById('dock-queue-list');
       const eventLog = document.getElementById('event-log');
@@ -1249,6 +1269,18 @@
 
       // Dock toggle
       window.toggleDock = () => dock.classList.toggle('hidden-dock');
+
+      // Mobile triple-tap hotspot handler
+      mobileHotspot.addEventListener('click', () => {
+        cornerTapCount += 1;
+        clearTimeout(cornerTapTimer);
+        if (cornerTapCount >= 3) {
+          cornerTapCount = 0;
+          window.toggleDock();
+        } else {
+          cornerTapTimer = setTimeout(() => { cornerTapCount = 0; }, 650);
+        }
+      });
 
       // Items editor
       window.saveItemsFromEditor = () => {
