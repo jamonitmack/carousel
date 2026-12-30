@@ -336,6 +336,7 @@
       <button onclick="window.toggleQueue()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Queue (!queue)</button>
       <button onclick="window.showAwardedBadge()" class="px-2 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Show Awarded</button>
       <button onclick="window.hideAwardedBadge()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Hide Awarded</button>
+      <button onclick="window.markNextDone()" class="px-2 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold col-span-2">Mark Next Reward Done (!donewheel)</button>
       <button onclick="window.testTip()" class="px-2 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Test Tip</button>
       <button onclick="window.testGift()" class="px-2 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold">Test Gift Sub</button>
       <button onclick="window.hideOverlay(true)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Force Hide</button>
@@ -493,6 +494,7 @@
       let isHistoryVisible = false;
       let isQueueVisible = false;
       let isWheelEnabled = true;
+      let isAwardedManuallyHidden = false;
       let hideTimer = null;
       let lastToggleAt = 0;
       let ws = null;
@@ -805,8 +807,8 @@
           ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0'
           : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/30 shrink-0';
 
-        // Auto-hide Awarded badge when queue becomes empty
-        if (count === 0) {
+        // Auto-hide Awarded badge when queue becomes empty or manually hidden
+        if (count === 0 || isAwardedManuallyHidden) {
           awardedBadge.classList.remove('visible');
         } else {
           awardedBadge.textContent = `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`;
@@ -840,30 +842,52 @@
         }
         historyLog.slice(0, 30).forEach(entry => {
           const row = document.createElement('div');
-          row.className = 'p-2 rounded-xl bg-slate-900/90 border border-slate-700';
+          const doneClass = entry.done ? 'opacity-60 border-emerald-500/40' : 'border-slate-700';
+          const textClass = entry.done ? 'line-through text-emerald-300' : 'text-amber-200';
+          const badge = entry.done ? '<span class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black">DONE</span>' : '';
+          row.className = `p-2 rounded-xl bg-slate-900/90 border ${doneClass}`;
           row.innerHTML = `
             <div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
-              <span class="font-bold text-sky-300">${entry.username}</span>
+              <span class="font-bold text-sky-300">${entry.username}${badge}</span>
               <span>${entry.time}</span>
             </div>
-            <div class="font-bold text-amber-200">${entry.reward}</div>
+            <div class="font-bold ${textClass}">${entry.reward}</div>
           `;
           historyList.appendChild(row);
         });
       }
 
+      window.markNextDone = () => {
+        const target = historyLog.find(entry => !entry.done);
+        if (!target) {
+          addLog('system', 'Done:', 'No pending rewards to mark done');
+          return;
+        }
+        target.done = true;
+        localStorage.setItem(STORAGE_HISTORY, JSON.stringify(historyLog.slice(0, 100)));
+        renderHistory();
+        addLog('trigger', 'Marked DONE:', `${target.username} — ${target.reward}`);
+      };
+
       function flashAwardedBadge() {
+        isAwardedManuallyHidden = false;
         const count = eventQueue.length + (activeEvent ? 1 : 0);
         awardedBadge.textContent = `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`;
         awardedBadge.classList.add('visible');
         updateQueueUI();
       }
       window.showAwardedBadge = () => {
+        isAwardedManuallyHidden = false;
         const count = eventQueue.length + (activeEvent ? 1 : 0);
         awardedBadge.textContent = count > 0
           ? `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`
           : '🎉 1 SPIN PENDING (!showwheel)';
         awardedBadge.classList.add('visible');
+      };
+      window.hideAwardedBadge = () => {
+        isAwardedManuallyHidden = true;
+        awardedBadge.classList.remove('visible');
+        addLog('system', 'Awarded badge hidden');
       };
       window.hideAwardedBadge = () => {
         awardedBadge.classList.remove('visible');
@@ -898,7 +922,9 @@
         saveSettings();
         if (!isWheelEnabled) {
           window.hideOverlay(true);
-          awardedBadge.classList.remove('visible');
+          window.hideQueue();
+          window.hideHistory();
+          window.hideAwardedBadge();
           addLog('trigger', 'Wheel DISABLED via command');
         } else {
           addLog('trigger', 'Wheel ENABLED via command');
@@ -1131,6 +1157,7 @@
           }
           if (act === 'history' || act === 'rewards') return window.toggleHistory();
           if (act === 'queue') return window.toggleQueue();
+          if (act === 'done' || act === 'donewheel' || act === 'markdone') return window.markNextDone();
           if (act === 'clearqueue' || act === 'resetqueue') return window.clearQueue();
         }
 
