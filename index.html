@@ -2,24 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>OBS Vertical Carousel Overlay</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --overlay-scale: 1;
+      --border-color: #38bdf8;
+      --bg-color: rgba(15, 23, 42, 0.92);
+      --carousel-scale: 1;
       --badge-scale: 1;
       --history-scale: 1;
-      --accent: #facc15;
-      --accent-glow: rgba(250, 204, 21, 0.45);
-      --slot-height: 76px;
-      --panel-bg: rgba(15, 23, 42, 0.92);
-      --reel-font-size: 16px;
+      --font-size: 16px;
     }
 
     * {
       box-sizing: border-box;
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
@@ -29,633 +31,667 @@
       height: 100%;
       overflow: hidden;
       background: transparent;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Overlay Anchors */
+    #overlay-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      padding: 18px;
+      z-index: 10;
+    }
+
+    #overlay-root.pos-top-left { justify-content: flex-start; align-items: flex-start; }
+    #overlay-root.pos-top-center { justify-content: center; align-items: flex-start; }
+    #overlay-root.pos-top-right { justify-content: flex-end; align-items: flex-start; }
+    #overlay-root.pos-center { justify-content: center; align-items: center; }
+    #overlay-root.pos-bottom-left { justify-content: flex-start; align-items: flex-end; }
+    #overlay-root.pos-bottom-center { justify-content: center; align-items: flex-end; }
+    #overlay-root.pos-bottom-right { justify-content: flex-end; align-items: flex-end; }
+
+    /* Carousel Shell */
+    #carousel-shell {
+      position: relative;
+      width: 340px;
+      max-width: 92vw;
+      background: var(--bg-color);
+      border: 2px solid var(--border-color);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 28px rgba(56, 189, 248, 0.25);
+      transform: scale(var(--carousel-scale)) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #carousel-shell.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(var(--carousel-scale)) translateY(0);
+    }
+
+    /* Reel Viewport */
+    #reel-viewport {
+      position: relative;
+      height: 220px;
+      overflow: hidden;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      margin-top: 10px;
+    }
+
+    #reel-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      will-change: transform;
+    }
+
+    .reel-item {
+      height: 60px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: var(--font-size);
+      font-weight: 700;
+      color: #e2e8f0;
+      line-height: 1.2;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+    .reel-item.winner {
+      color: #fef08a;
+      text-shadow: 0 0 16px rgba(250, 204, 21, 0.65);
+    }
+
+    /* Center Selector Bar */
+    .reel-selector {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 60px;
+      transform: translateY(-50%);
+      border-top: 2px solid var(--border-color);
+      border-bottom: 2px solid var(--border-color);
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(56, 189, 248, 0.04), rgba(56, 189, 248, 0.12));
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .reel-fade-top, .reel-fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 54px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .reel-fade-top {
+      top: 0;
+      background: linear-gradient(to bottom, rgba(2, 6, 23, 0.96), transparent);
+    }
+
+    .reel-fade-bottom {
+      bottom: 0;
+      background: linear-gradient(to top, rgba(2, 6, 23, 0.96), transparent);
+    }
+
+    /* Badge & Side Panels */
+    #awarded-badge {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) scale(var(--badge-scale)) translateY(-16px);
+      background: var(--bg-color);
+      border: 2px solid #facc15;
+      color: #fef9c3;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    #awarded-badge.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(var(--badge-scale)) translateY(0);
+    }
+
+    .floating-panel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(var(--history-scale));
+      width: 360px;
+      max-width: 92vw;
+      max-height: 75vh;
+      background: var(--bg-color);
+      border: 2px solid var(--border-color);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
       color: #f8fafc;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .floating-panel.visible {
+      opacity: 1;
+      pointer-events: auto;
     }
 
     /* Confetti Canvas */
     #confetti-canvas {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
-      z-index: 40;
+      z-index: 30;
     }
 
-    /* Awarded Badge (top-center) */
-    #awarded-badge {
-      position: fixed;
-      top: 24px;
-      left: 50%;
-      transform-origin: top center;
-      transform: translateX(-50%) scale(calc(var(--badge-scale) * 0.92));
-      opacity: 0;
-      pointer-events: none;
-      z-index: 35;
-      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-      background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
-      border: 2px solid var(--accent);
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5), 0 0 24px var(--accent-glow);
-      backdrop-filter: blur(12px);
-      border-radius: 9999px;
-      padding: 10px 22px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      white-space: nowrap;
-    }
-
-    #awarded-badge.visible {
-      opacity: 1;
-      transform: translateX(-50%) scale(var(--badge-scale));
-    }
-
-    @keyframes awardedPop {
-      0% { transform: translateX(-50%) scale(calc(var(--badge-scale) * 0.85)); filter: brightness(1.4); }
-      45% { transform: translateX(-50%) scale(calc(var(--badge-scale) * 1.12)); filter: brightness(1.25); }
-      100% { transform: translateX(-50%) scale(var(--badge-scale)); filter: brightness(1); }
-    }
-
-    #awarded-badge.awarded-pop {
-      animation: awardedPop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    /* Stage Anchor for Carousel */
-    #stage-anchor {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 25;
-      display: flex;
-      padding: 24px;
-    }
-    #stage-anchor.pos-top-left { align-items: flex-start; justify-content: flex-start; }
-    #stage-anchor.pos-top-center { align-items: flex-start; justify-content: center; }
-    #stage-anchor.pos-top-right { align-items: flex-start; justify-content: flex-end; }
-    #stage-anchor.pos-center { align-items: center; justify-content: center; }
-    #stage-anchor.pos-bottom-left { align-items: flex-end; justify-content: flex-start; }
-    #stage-anchor.pos-bottom-right { align-items: flex-end; justify-content: flex-end; }
-
-    #carousel-shell {
-      width: 440px;
-      max-width: 92vw;
-      background: var(--panel-bg);
-      border: 2px solid var(--accent);
-      border-radius: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 36px var(--accent-glow);
-      backdrop-filter: blur(16px);
-      overflow: hidden;
-      opacity: 0;
-      pointer-events: none;
-      transform: scale(calc(var(--overlay-scale) * 0.94));
-      transform-origin: top left;
-      transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #stage-anchor.pos-top-left #carousel-shell { transform-origin: top left; }
-    #stage-anchor.pos-top-center #carousel-shell { transform-origin: top center; }
-    #stage-anchor.pos-top-right #carousel-shell { transform-origin: top right; }
-    #stage-anchor.pos-center #carousel-shell { transform-origin: center center; }
-    #stage-anchor.pos-bottom-left #carousel-shell { transform-origin: bottom left; }
-    #stage-anchor.pos-bottom-right #carousel-shell { transform-origin: bottom right; }
-
-    #carousel-shell.visible {
-      opacity: 1;
-      transform: scale(var(--overlay-scale));
-    }
-
-    /* Reel Viewport */
-    .reel-viewport {
-      position: relative;
-      height: calc(var(--slot-height) * 5);
-      overflow: hidden;
-      mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
-    }
-
-    .reel-center-bar {
-      position: absolute;
-      top: calc(var(--slot-height) * 2);
-      left: 12px;
-      right: 12px;
-      height: var(--slot-height);
-      border-radius: 14px;
-      border: 2px solid var(--accent);
-      background: rgba(250, 204, 21, 0.14);
-      box-shadow: 0 0 24px var(--accent-glow), inset 0 0 18px rgba(250, 204, 21, 0.16);
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    .reel-track {
-      will-change: transform;
-      position: relative;
-      z-index: 1;
-    }
-
-    .reel-item {
-      height: var(--slot-height);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 0 24px;
-      font-size: var(--reel-font-size);
-      font-weight: 700;
-      line-height: 1.25;
-      color: rgba(226, 232, 240, 0.65);
-      transition: color 0.15s ease, transform 0.15s ease;
-    }
-
-    .reel-item.winner {
-      color: #ffffff;
-      text-shadow: 0 0 16px rgba(250, 204, 21, 0.85);
-      transform: scale(1.04);
-    }
-
-    /* Shared Top-Left Panel Styling (Rewards & Pending Queue) */
-    #history-panel,
-    #queue-panel {
-      position: fixed;
-      top: 24px;
-      left: 24px;
-      width: 340px;
-      max-width: 90vw;
-      max-height: 75vh;
-      overflow-y: auto;
-      background: var(--panel-bg);
-      border: 2px solid var(--accent);
-      border-radius: 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 28px var(--accent-glow);
-      backdrop-filter: blur(14px);
-      padding: 16px;
-      z-index: 20;
-      transform-origin: top left;
-      transform: scale(calc(var(--history-scale) * 0.94));
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #history-panel.visible,
-    #queue-panel.visible {
-      opacity: 1;
-      pointer-events: auto;
-      transform: scale(var(--history-scale));
-    }
-
-    /* Control Dock (toggle with H or bottom-right triple-tap) */
-    #control-dock {
-      position: fixed;
-      right: 16px;
-      bottom: 64px;
-      width: 380px;
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 88px);
-      overflow-y: auto;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 18px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(18px);
-      padding: 16px;
-      z-index: 60;
-      font-size: 12px;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-    }
-
-    #control-dock.hidden-dock {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(12px);
-    }
-
-    /* Invisible mobile corner tap zone (triple-tap bottom-right to open dock) */
-    #mobile-dock-hotspot {
+    /* Hidden Mobile Triple-Tap Zone */
+    #dock-tap-zone {
       position: fixed;
       right: 0;
       bottom: 0;
-      width: 84px;
-      height: 84px;
-      z-index: 62;
+      width: 72px;
+      height: 72px;
+      z-index: 40;
+      pointer-events: auto;
       background: transparent;
-      cursor: pointer;
     }
 
-    #dock-toggle {
+    /* Control Dock */
+    #control-dock {
       position: fixed;
-      right: 16px;
-      bottom: 16px;
-      width: 40px;
-      height: 40px;
-      border-radius: 9999px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      color: #f8fafc;
+      right: 12px;
+      bottom: 12px;
+      width: 340px;
+      max-width: calc(100vw - 24px);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      border-radius: 18px;
+      padding: 14px;
+      color: #e2e8f0;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
+      z-index: 50;
       display: none;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      z-index: 61;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      transition: transform 0.15s ease, background 0.15s ease;
     }
 
-    #dock-toggle:hover {
-      background: rgba(30, 41, 59, 0.95);
-      transform: scale(1.06);
+    #control-dock.open {
+      display: block;
     }
 
-    /* Scrollbar polish */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    .dock-section {
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
 
-  <!-- Awarded Badge -->
-  <div id="awarded-badge">
-    <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse"></span>
-    <span id="awarded-badge-text" class="text-sm font-bold tracking-wide text-white">SPIN AWARDED</span>
-  </div>
+  <!-- Pending Spin Badge -->
+  <div id="awarded-badge">🎉 1 SPIN PENDING (!showwheel)</div>
 
-  <!-- Today's Rewards Panel -->
-  <div id="history-panel">
-    <div class="flex items-center justify-between mb-3 pb-2 border-b border-yellow-400/30">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-yellow-400">Today's Rewards</div>
-        <div id="history-count" class="text-[11px] text-slate-400">0 total • 0 remaining</div>
-      </div>
-      <button onclick="window.showHistory(false)" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800/80">✕</button>
-    </div>
-    <div id="history-list" class="space-y-2">
-      <div class="text-xs text-slate-400 italic">No rewards rolled yet.</div>
-    </div>
-  </div>
-
-  <!-- Pending Queue Panel (same top-left spot as Rewards & Wheel) -->
-  <div id="queue-panel">
-    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700/70">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Pending Spin Queue</div>
-        <div id="queue-panel-count" class="text-[11px] text-slate-400">0 waiting</div>
-      </div>
-      <button onclick="window.showQueuePanel(false)" class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-800/80">✕</button>
-    </div>
-    <div id="queue-panel-list" class="space-y-2">
-      <div class="text-xs text-slate-400 italic">No chatters waiting in queue.</div>
-    </div>
-  </div>
-
-  <!-- Spinning Carousel Stage -->
-  <div id="stage-anchor" class="pos-top-left">
+  <!-- Main Overlay Root -->
+  <div id="overlay-root" class="pos-bottom-center">
     <div id="carousel-shell">
-      <div class="px-5 pt-4 pb-3 border-b border-yellow-400/30 flex items-center justify-between gap-3">
+      <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <div id="event-eyebrow" class="text-[11px] font-bold uppercase tracking-widest text-yellow-400 truncate">Ready</div>
-          <div id="event-title" class="text-lg font-extrabold text-white truncate">Waiting for Reward</div>
+          <div id="carousel-eyebrow" class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">
+            NYC IRL Wheel
+          </div>
+          <div id="carousel-title" class="text-lg font-black text-white truncate">
+            Waiting for Reward
+          </div>
         </div>
-        <div id="queue-pill" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 border border-yellow-400/40 text-yellow-200">
-          Queue: 0
+        <div id="queue-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">
+          0 queued
         </div>
       </div>
 
-      <div class="reel-viewport">
-        <div class="reel-center-bar"></div>
-        <div id="reel-track" class="reel-track"></div>
+      <div id="reel-viewport">
+        <div class="reel-fade-top"></div>
+        <div class="reel-selector"></div>
+        <div id="reel-track"></div>
+        <div class="reel-fade-bottom"></div>
       </div>
 
-      <div id="result-footer" class="px-5 py-3 bg-slate-950/60 border-t border-slate-700/60 text-center hidden">
-        <div class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 mb-0.5">Winner Selected</div>
-        <div id="result-text" class="text-sm font-bold text-white"></div>
+      <div id="result-banner" class="mt-3 text-center text-xs font-bold text-slate-300 min-h-[18px]">
+        Ready to spin
       </div>
     </div>
   </div>
 
-  <!-- Control Dock (Interact Window) -->
-  <div id="control-dock" class="hidden-dock space-y-4">
-    <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+  <!-- Rewards History Panel (!rewards) -->
+  <div id="history-panel" class="floating-panel">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="text-sm font-black uppercase tracking-wider text-sky-400">Rewards History</h2>
+      <button onclick="window.hideHistory()" class="text-xs px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Close</button>
+    </div>
+    <div id="history-list" class="space-y-2 overflow-y-auto text-xs pr-1"></div>
+  </div>
+
+  <!-- Queue Panel (!queue) -->
+  <div id="queue-panel" class="floating-panel">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="text-sm font-black uppercase tracking-wider text-amber-400">Pending Spin Queue</h2>
+      <button onclick="window.hideQueue()" class="text-xs px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Close</button>
+    </div>
+    <div id="queue-list" class="space-y-2 overflow-y-auto text-xs pr-1"></div>
+  </div>
+
+  <!-- Invisible Triple-Tap Trigger for Mobile -->
+  <div id="dock-tap-zone" title="Triple-tap for Controls"></div>
+
+  <!-- Control Dock (Press H or triple-tap bottom-right corner) -->
+  <div id="control-dock">
+    <div class="flex items-center justify-between">
       <div>
-        <h2 class="text-sm font-extrabold text-white">Carousel Control Dock</h2>
-        <p class="text-[10px] text-slate-400">Press <kbd class="px-1 py-0.5 bg-slate-800 rounded border border-slate-600">H</kbd> or triple-tap bottom-right corner</p>
+        <div class="text-sm font-black text-white">Carousel Control Dock</div>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <span id="ws-dot" class="inline-block w-2 h-2 rounded-full bg-red-500"></span>
+          <span id="ws-status" class="text-slate-300">Disconnected</span>
+        </div>
       </div>
-      <div class="flex items-center gap-1.5 text-[11px]">
-        <span id="ws-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-        <span id="ws-status" class="text-slate-300 font-medium">Offline</span>
+      <button onclick="window.toggleDock()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">Hide</button>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="dock-section grid grid-cols-2 gap-1.5">
+      <button onclick="window.toggleWheelVisibility()" class="px-2 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Show / Hide Wheel</button>
+      <button onclick="window.manualSpin()" class="px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">Spin Wheel</button>
+      <button onclick="window.toggleHistory()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Rewards (!rewards)</button>
+      <button onclick="window.toggleQueue()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Queue (!queue)</button>
+      <button onclick="window.testTip()" class="px-2 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Test Tip</button>
+      <button onclick="window.testGift()" class="px-2 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold">Test Gift Sub</button>
+      <button onclick="window.hideOverlay(true)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Force Hide</button>
+      <button onclick="window.clearQueue()" class="px-2 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-white text-xs font-semibold">Clear Queue</button>
+    </div>
+
+    <!-- WebSocket Bridge -->
+    <div class="dock-section space-y-1.5">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400">WebSocket Bridge (Streamer.bot)</div>
+      <div class="flex gap-1.5">
+        <input id="ws-url-input" type="text" value="ws://127.0.0.1:8080/" class="flex-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white" />
+        <button onclick="window.connectWebSocket()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold">Connect</button>
       </div>
     </div>
 
-    <!-- Primary Actions -->
-    <div class="space-y-2">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quick Actions</div>
+    <!-- Thresholds, Enable Switch & Audio -->
+    <div class="dock-section space-y-2">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Thresholds & Audio</div>
+      <div class="grid grid-cols-2 gap-2 text-[11px]">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Min Tip ($)</span>
+          <input id="min-tip-input" type="number" min="1" value="10" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white" />
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Min Gift Subs</span>
+          <input id="min-gift-input" type="number" min="1" value="2" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white" />
+        </label>
+      </div>
+      <label class="flex items-center gap-2 text-[11px] text-slate-200">
+        <input id="always-visible-check" type="checkbox" class="accent-sky-400" /> Keep Always Visible
+      </label>
+      <label class="flex items-center gap-2 text-[11px] text-slate-200">
+        <input id="sfx-check" type="checkbox" checked class="accent-sky-400" /> Sound Effects (Web Audio)
+      </label>
+      <label class="flex items-center gap-2 text-[11px] text-amber-300 font-semibold">
+        <input id="wheel-enabled-check" type="checkbox" checked class="accent-amber-400" /> Wheel Enabled (!enablewheel / !disablewheel)
+      </label>
+      <div class="flex items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-[11px] text-slate-200">
+          <input id="tts-check" type="checkbox" class="accent-sky-400" /> Read Result Aloud (TTS)
+        </label>
+        <button onclick="window.testTTS()" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold">Test TTS</button>
+      </div>
+    </div>
+
+    <!-- Layout & Styling -->
+    <div class="dock-section space-y-2 text-[11px]">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Layout & Appearance</div>
       <div class="grid grid-cols-2 gap-2">
-        <button onclick="window.showNext()" class="px-2.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">1. Show Next</button>
-        <button onclick="window.manualSpin()" class="px-2.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">2. Spin Reel</button>
-        <button onclick="window.simulateEvent('tip')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Sim Tip ($15)</button>
-        <button onclick="window.simulateEvent('gift')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Sim Gift (3x)</button>
-        <button onclick="window.toggleHistory()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Toggle Rewards</button>
-        <button onclick="window.toggleQueuePanel()" class="px-2.5 py-1.5 rounded-lg bg-amber-900/60 hover:bg-amber-800/70 border border-amber-500/40 text-amber-100">Toggle Queue</button>
-        <button onclick="window.toggleAwardedBadge()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Toggle Awarded</button>
-        <button onclick="window.hideOverlay()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">Hide Wheel</button>
-      </div>
-
-      <!-- Mark Done Row -->
-      <div class="flex gap-1.5 pt-1">
-        <input id="done-index-input" type="number" min="1" placeholder="# (opt)" class="w-20 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs" />
-        <button onclick="window.markDoneFromInput()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Mark Done (!done)</button>
-      </div>
-      <div class="grid grid-cols-3 gap-1.5">
-        <button onclick="window.clearDoneHistory()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-slate-200">Clear Done</button>
-        <button onclick="window.resetHistory()" class="px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-900 border border-rose-700/60 text-[10px] text-rose-200">Reset Rewards</button>
-        <button onclick="window.resetQueue()" class="px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-900 border border-rose-700/60 text-[10px] text-rose-200">Reset Queue</button>
-      </div>
-    </div>
-
-    <!-- Live Pending Queue (Interact) -->
-    <div class="space-y-1.5 border-t border-slate-800 pt-3">
-      <div class="flex items-center justify-between">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Pending Queue</span>
-        <span id="dock-queue-count" class="text-[10px] text-slate-400">0 waiting</span>
-      </div>
-      <div id="dock-queue-list" class="max-h-24 overflow-y-auto space-y-1 bg-slate-950/60 border border-slate-800 rounded-lg p-2">
-        <div class="text-[11px] text-slate-500 italic">Queue is empty.</div>
-      </div>
-    </div>
-
-    <!-- Layout & Independent Scales -->
-    <div class="space-y-2.5 border-t border-slate-800 pt-3">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Layout &amp; Timing</div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <label class="text-[11px] text-slate-300 flex flex-col gap-1">
-          Anchor Position
-          <select id="position-select" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Position</span>
+          <select id="position-select" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white">
             <option value="pos-top-left">Top Left</option>
             <option value="pos-top-center">Top Center</option>
             <option value="pos-top-right">Top Right</option>
             <option value="pos-center">Center</option>
             <option value="pos-bottom-left">Bottom Left</option>
+            <option value="pos-bottom-center" selected>Bottom Center</option>
             <option value="pos-bottom-right">Bottom Right</option>
           </select>
         </label>
-        <label class="text-[11px] text-slate-300 flex flex-col gap-1">
-          Auto-Hide (sec)
-          <input id="autohide-input" type="number" min="0" max="60" value="8" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Auto-Hide (sec)</span>
+          <input id="autohide-input" type="number" min="0" value="8" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white" />
         </label>
       </div>
-
-      <label class="block text-[11px] text-slate-300">
-        <div class="flex justify-between"><span>Carousel Scale</span><span id="carousel-scale-val">1.00x</span></div>
-        <input id="carousel-scale-slider" type="range" min="0.5" max="1.6" step="0.05" value="1" class="w-full accent-sky-400" />
-      </label>
-
-      <label class="block text-[11px] text-slate-300">
-        <div class="flex justify-between"><span>Awarded Badge Scale</span><span id="badge-scale-val">1.00x</span></div>
-        <input id="badge-scale-slider" type="range" min="0.5" max="1.8" step="0.05" value="1" class="w-full accent-sky-400" />
-      </label>
-
-      <label class="block text-[11px] text-slate-300">
-        <div class="flex justify-between"><span>Rewards / Queue Panel Scale</span><span id="history-scale-val">1.00x</span></div>
-        <input id="history-scale-slider" type="range" min="0.5" max="1.6" step="0.05" value="1" class="w-full accent-sky-400" />
-      </label>
-
-      <label class="block text-[11px] text-slate-300">
-        <div class="flex justify-between"><span>Reel Font Size</span><span id="font-size-val">16px</span></div>
-        <input id="font-size-slider" type="range" min="11" max="28" step="1" value="16" class="w-full accent-sky-400" />
-      </label>
-
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <label class="text-[11px] text-slate-300 flex items-center justify-between bg-slate-900 border border-slate-700 rounded px-2 py-1">
-          <span>Border Color</span>
-          <input id="border-color-input" type="color" value="#facc15" class="w-6 h-5 bg-transparent border-0 cursor-pointer p-0" />
-        </label>
-        <label class="text-[11px] text-slate-300 flex items-center justify-between bg-slate-900 border border-slate-700 rounded px-2 py-1">
-          <span>BG Color</span>
-          <input id="bg-color-input" type="color" value="#0f172a" class="w-6 h-5 bg-transparent border-0 cursor-pointer p-0" />
-        </label>
-      </div>
-
-      <div class="flex items-center justify-between pt-1">
-        <label class="flex items-center gap-2 text-[11px] text-slate-200">
-          <input id="always-visible-check" type="checkbox" class="accent-sky-400" /> Keep Always Visible
-        </label>
-      </div>
-    </div>
-
-    <!-- Thresholds & Audio -->
-    <div class="space-y-2 border-t border-slate-800 pt-3">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Thresholds &amp; Audio</div>
       <div class="grid grid-cols-2 gap-2">
-        <label class="text-[11px] text-slate-300 flex flex-col gap-1">
-          Min Tip ($)
-          <input id="min-tip-input" type="number" min="1" value="10" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Wheel Scale</span>
+          <input id="carousel-scale-slider" type="range" min="0.6" max="1.6" step="0.05" value="1" />
         </label>
-        <label class="text-[11px] text-slate-300 flex flex-col gap-1">
-          Min Gift Subs
-          <input id="min-gift-input" type="number" min="1" value="2" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white" />
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Badge Scale</span>
+          <input id="badge-scale-slider" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Panels Scale</span>
+          <input id="history-scale-slider" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-slate-400">Font Size</span>
+          <input id="font-size-slider" type="range" min="12" max="24" step="1" value="16" />
         </label>
       </div>
-      <label class="flex items-center gap-2 text-[11px] text-slate-200">
-        <input id="sfx-check" type="checkbox" checked class="accent-sky-400" /> Sound Effects (Web Audio)
-      </label>
-      <div class="flex items-center justify-between gap-2">
-        <label class="flex items-center gap-2 text-[11px] text-slate-200">
-          <input id="tts-check" type="checkbox" class="accent-sky-400" /> Read Result Aloud (MP3 TTS)
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex items-center justify-between bg-slate-900 px-2 py-1 rounded border border-slate-700">
+          <span class="text-slate-400">Border</span>
+          <input id="border-color-input" type="color" value="#38bdf8" class="w-6 h-5 bg-transparent border-0" />
         </label>
-        <button onclick="window.testTTS()" class="text-[10px] px-2 py-0.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Test TTS</button>
+        <label class="flex items-center justify-between bg-slate-900 px-2 py-1 rounded border border-slate-700">
+          <span class="text-slate-400">Background</span>
+          <input id="bg-color-input" type="color" value="#0f172a" class="w-6 h-5 bg-transparent border-0" />
+        </label>
       </div>
     </div>
 
-    <!-- WebSocket Bridge -->
-    <div class="space-y-2 border-t border-slate-800 pt-3">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">WebSocket Bridge (Streamer.bot)</div>
-      <div class="flex gap-1.5">
-        <input id="ws-url-input" type="text" value="wss://tableware-mowing-enjoyable.ngrok-free.dev/" class="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-[11px]" />
-        <button onclick="window.connectWebSocket()" class="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">Connect</button>
-      </div>
-    </div>
-
-    <!-- Wheel Items Editor -->
-    <div class="space-y-1.5 border-t border-slate-800 pt-3">
+    <!-- Rewards List -->
+    <div class="dock-section space-y-1.5">
       <div class="flex items-center justify-between">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Wheel Items (1 per line)</span>
-        <button onclick="window.saveItemsFromEditor()" class="text-[10px] px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">Save List</button>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Wheel Rewards (1 per line)</span>
+        <button onclick="window.saveRewards()" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">Save List</button>
       </div>
-      <textarea id="items-textarea" rows="5" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-[11px] text-slate-100 leading-snug"></textarea>
+      <textarea id="rewards-textarea" rows="5" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-100 leading-snug"></textarea>
     </div>
 
     <!-- Event Log -->
-    <div class="space-y-1 border-t border-slate-800 pt-3">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Event Log</div>
-      <div id="event-log" class="max-h-28 overflow-y-auto space-y-1 bg-slate-950/70 border border-slate-800 rounded-lg p-2 text-[10px] font-mono text-slate-300"></div>
+    <div class="dock-section space-y-1">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Event Log</span>
+        <button onclick="window.clearLog()" class="text-[10px] text-slate-400 hover:text-white">Clear</button>
+      </div>
+      <div id="event-log" class="max-h-28 overflow-y-auto bg-slate-950/90 border border-slate-800 rounded-lg p-2 text-[10px] font-mono space-y-1 text-slate-300"></div>
     </div>
   </div>
 
-  <!-- Invisible triple-tap hotspot for mobile (StreamBuddy) -->
-  <div id="mobile-dock-hotspot" title="Triple-tap to open Control Dock"></div>
-
-  <!-- Dock Toggle Gear Button -->
-  <button id="dock-toggle" onclick="window.toggleDock()" title="Toggle Control Dock (H)">⚙️</button>
-
   <script>
     (() => {
-      const DEFAULT_ITEMS = [
-        "Buy the next $1.50 pizza slice you see",
-        "Try a random snack from a nearby bodega",
-        "Walk 5 blocks in a direction chat chooses",
-        "Take the next subway stop in either direction",
-        "Find the nearest park bench and chill for 5 minutes",
-        "Cross the street and walk on the opposite side for 3 blocks",
-        "Find a rooftop, overlook, or cool mural to show chat",
+      const STORAGE_SETTINGS = 'obs_carousel_settings_v2';
+      const STORAGE_REWARDS = 'obs_carousel_rewards_v2';
+      const STORAGE_HISTORY = 'obs_carousel_history_v2';
+
+      const DEFAULT_REWARDS = [
+        'Buy the next $1.50 pizza slice you see',
+        'Try a random snack from a nearby bodega',
+        'Walk 5 blocks in a direction chat chooses',
+        'Take the next subway stop in either direction',
+        'Find the nearest park bench and chill for 5 minutes',
+        'Cross the street and walk on the opposite side for 3 blocks',
+        'Find a rooftop, overlook, or cool mural to show chat',
         "Compliment a stranger's outfit or dog",
-        "Ask a local for their favorite hidden food spot",
-        "Tip a subway or street performer $1",
+        'Ask a local for their favorite hidden food spot',
+        'Tip a subway or street performer $1',
         'Say "Have a great day!" to the next 3 people you pass',
-        "Ask a bodega worker what their best-selling item is",
-        "No talking for 2 minutes (silent city vibes)",
-        "Do 5 push-ups or squats in the next open spot",
-        "Find a bodega cat and take a picture with it",
-        "Take a cinematic photo of something cool for Discord",
-        "Choose the next media share song",
-        "Sing or hum the chorus of the last song you heard",
+        'Ask a bodega worker what their best-selling item is',
+        'No talking for 2 minutes (silent city vibes)',
+        'Do 5 push-ups or squats in the next open spot',
+        'Find a bodega cat and take a picture with it',
+        'Take a cinematic photo of something cool for Discord',
+        'Choose the next media share song',
+        'Sing or hum the chorus of the last song you heard',
         "Pick a random storefront you've never entered and check it out",
-        "Scammed - You get nothing"
+        'Scammed - You get nothing'
       ];
 
-      const STORAGE_KEYS = {
-        items: 'obs_carousel_items_v2',
-        history: 'obs_carousel_history_v2',
-        settings: 'obs_carousel_settings_v2'
-      };
-
-      const SLOT_HEIGHT = 76;
-      const REEL_LOOPS = 8;
-
-      let items = loadItems();
-      let spinHistory = loadHistory();
+      // State
+      let rewards = [...DEFAULT_REWARDS];
       let eventQueue = [];
+      let historyLog = [];
       let activeEvent = null;
       let isSpinning = false;
       let isHistoryVisible = false;
       let isQueueVisible = false;
-      let isAwardedBadgeHidden = false;
-      let restoreHistoryAfterSpin = false;
+      let isWheelEnabled = true;
       let hideTimer = null;
-      let historyAutoCloseTimer = null;
-      let currentOffsetY = 0;
+      let badgeTimer = null;
+      let lastToggleAt = 0;
       let ws = null;
       let audioCtx = null;
-      let ttsAudio = new Audio();
-      ttsAudio.preload = 'none';
-      let ttsUnlocked = false;
-      let confettiParticles = [];
-      let confettiAnimId = null;
 
-      // Mobile triple-tap tracking
-      let cornerTapCount = 0;
-      let cornerTapTimer = null;
-
-      // DOM refs
-      const stageAnchor = document.getElementById('stage-anchor');
+      // DOM References
+      const overlayRoot = document.getElementById('overlay-root');
       const carouselShell = document.getElementById('carousel-shell');
-      const reelTrack = document.getElementById('reel-track');
-      const eventEyebrow = document.getElementById('event-eyebrow');
-      const eventTitle = document.getElementById('event-title');
+      const carouselEyebrow = document.getElementById('carousel-eyebrow');
+      const carouselTitle = document.getElementById('carousel-title');
       const queuePill = document.getElementById('queue-pill');
-      const resultFooter = document.getElementById('result-footer');
-      const resultText = document.getElementById('result-text');
-
+      const reelTrack = document.getElementById('reel-track');
+      const resultBanner = document.getElementById('result-banner');
       const awardedBadge = document.getElementById('awarded-badge');
-      const awardedBadgeText = document.getElementById('awarded-badge-text');
-
       const historyPanel = document.getElementById('history-panel');
-      const historyCount = document.getElementById('history-count');
       const historyList = document.getElementById('history-list');
-
       const queuePanel = document.getElementById('queue-panel');
-      const queuePanelCount = document.getElementById('queue-panel-count');
-      const queuePanelList = document.getElementById('queue-panel-list');
-
-      const dock = document.getElementById('control-dock');
-      const mobileHotspot = document.getElementById('mobile-dock-hotspot');
-      const dockQueueCount = document.getElementById('dock-queue-count');
-      const dockQueueList = document.getElementById('dock-queue-list');
-      const eventLog = document.getElementById('event-log');
+      const queueList = document.getElementById('queue-list');
+      const controlDock = document.getElementById('control-dock');
+      const dockTapZone = document.getElementById('dock-tap-zone');
       const wsDot = document.getElementById('ws-dot');
       const wsStatus = document.getElementById('ws-status');
+      const wsUrlInput = document.getElementById('ws-url-input');
+      const eventLog = document.getElementById('event-log');
+      const rewardsTextarea = document.getElementById('rewards-textarea');
 
-      const confettiCanvas = document.getElementById('confetti-canvas');
-      const ctx = confettiCanvas.getContext('2d');
-
-      // Inputs
       const positionSelect = document.getElementById('position-select');
       const autohideInput = document.getElementById('autohide-input');
       const carouselScaleSlider = document.getElementById('carousel-scale-slider');
       const badgeScaleSlider = document.getElementById('badge-scale-slider');
       const historyScaleSlider = document.getElementById('history-scale-slider');
-      const carouselScaleVal = document.getElementById('carousel-scale-val');
-      const badgeScaleVal = document.getElementById('badge-scale-val');
-      const historyScaleVal = document.getElementById('history-scale-val');
       const fontSizeSlider = document.getElementById('font-size-slider');
-      const fontSizeVal = document.getElementById('font-size-val');
       const borderColorInput = document.getElementById('border-color-input');
       const bgColorInput = document.getElementById('bg-color-input');
       const alwaysVisibleCheck = document.getElementById('always-visible-check');
       const minTipInput = document.getElementById('min-tip-input');
       const minGiftInput = document.getElementById('min-gift-input');
       const sfxCheck = document.getElementById('sfx-check');
+      const wheelEnabledCheck = document.getElementById('wheel-enabled-check');
       const ttsCheck = document.getElementById('tts-check');
-      const wsUrlInput = document.getElementById('ws-url-input');
-      const itemsTextarea = document.getElementById('items-textarea');
-      const doneIndexInput = document.getElementById('done-index-input');
 
-      // Persistence helpers
-      function loadItems() {
+      const ITEM_HEIGHT = 60;
+      const VIEWPORT_HEIGHT = 220;
+      const CENTER_OFFSET = (VIEWPORT_HEIGHT - ITEM_HEIGHT) / 2;
+
+      // Logging
+      function addLog(type, title, detail = '') {
+        const line = document.createElement('div');
+        const color = type === 'error' ? 'text-rose-400' : type === 'trigger' ? 'text-emerald-400' : 'text-sky-300';
+        const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        line.innerHTML = `<span class="text-slate-500">[${time}]</span> <span class="${color} font-bold">${title}</span> ${detail}`;
+        eventLog.prepend(line);
+        while (eventLog.children.length > 60) eventLog.removeChild(eventLog.lastChild);
+      }
+      window.clearLog = () => { eventLog.innerHTML = ''; };
+
+      // Audio Unlock & SFX
+      function ensureAudio() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.items));
-          if (Array.isArray(saved) && saved.length > 0) return saved;
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
         } catch (e) {}
-        return [...DEFAULT_ITEMS];
       }
+      document.addEventListener('pointerdown', ensureAudio, { once: false });
 
-      function saveItems() {
-        try { localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(items)); } catch (e) {}
-      }
-
-      function loadHistory() {
+      function playTick() {
+        if (!sfxCheck.checked) return;
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.history));
-          if (Array.isArray(saved)) return saved;
+          ensureAudio();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(580, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.035);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.045);
         } catch (e) {}
-        return [];
       }
 
-      function saveHistory() {
-        try { localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(spinHistory)); } catch (e) {}
+      function playWinChime() {
+        if (!sfxCheck.checked) return;
+        try {
+          ensureAudio();
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            const t = audioCtx.currentTime + i * 0.09;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.11, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+          });
+        } catch (e) {}
       }
 
+      function speakResult(text) {
+        if (!ttsCheck.checked) return;
+        if (!('speechSynthesis' in window)) {
+          addLog('error', 'TTS:', 'Browser has no speechSynthesis');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.rate = 1.0;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          addLog('error', 'TTS blocked:', e.message);
+        }
+      }
+      window.testTTS = () => {
+        if (!('speechSynthesis' in window)) {
+          addLog('error', 'TTS:', 'Browser has no speechSynthesis');
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance('Wheel TTS test working.');
+          window.speechSynthesis.speak(utter);
+          addLog('system', 'TTS test sent');
+        } catch (e) {
+          addLog('error', 'TTS blocked:', e.message);
+        }
+      };
+
+      // Confetti
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const cCtx = confettiCanvas.getContext('2d');
+      let confettiParticles = [];
+
+      function resizeConfetti() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeConfetti);
+      resizeConfetti();
+
+      function launchConfetti() {
+        const colors = ['#38bdf8', '#facc15', '#34d399', '#f472b6', '#a78bfa', '#fb923c'];
+        for (let i = 0; i < 65; i++) {
+          confettiParticles.push({
+            x: window.innerWidth / 2,
+            y: window.innerHeight * 0.45,
+            vx: (Math.random() - 0.5) * 14,
+            vy: (Math.random() - 0.9) * 12,
+            size: Math.random() * 7 + 4,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1
+          });
+        }
+      }
+
+      function animateConfetti() {
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        confettiParticles = confettiParticles.filter(p => p.life > 0.02);
+        for (const p of confettiParticles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.28;
+          p.life -= 0.014;
+          cCtx.globalAlpha = p.life;
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        cCtx.globalAlpha = 1;
+        requestAnimationFrame(animateConfetti);
+      }
+      requestAnimationFrame(animateConfetti);
+
+      // Persistence
       function loadSettings() {
         try {
-          const s = JSON.parse(localStorage.getItem(STORAGE_KEYS.settings)) || {};
+          const s = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || '{}');
           if (s.position) positionSelect.value = s.position;
           if (typeof s.autohide === 'number') autohideInput.value = s.autohide;
-          if (s.carouselScale) carouselScaleSlider.value = s.carouselScale;
-          if (s.badgeScale) badgeScaleSlider.value = s.badgeScale;
-          if (s.historyScale) historyScaleSlider.value = s.historyScale;
-          if (s.fontSize) fontSizeSlider.value = s.fontSize;
+          if (typeof s.carouselScale === 'number') carouselScaleSlider.value = s.carouselScale;
+          if (typeof s.badgeScale === 'number') badgeScaleSlider.value = s.badgeScale;
+          if (typeof s.historyScale === 'number') historyScaleSlider.value = s.historyScale;
+          if (typeof s.fontSize === 'number') fontSizeSlider.value = s.fontSize;
           if (s.borderColor) borderColorInput.value = s.borderColor;
           if (s.bgColor) bgColorInput.value = s.bgColor;
           if (typeof s.alwaysVisible === 'boolean') alwaysVisibleCheck.checked = s.alwaysVisible;
           if (typeof s.minTip === 'number') minTipInput.value = s.minTip;
           if (typeof s.minGift === 'number') minGiftInput.value = s.minGift;
           if (typeof s.sfx === 'boolean') sfxCheck.checked = s.sfx;
+          if (typeof s.wheelEnabled === 'boolean') {
+            isWheelEnabled = s.wheelEnabled;
+            wheelEnabledCheck.checked = s.wheelEnabled;
+          }
           if (typeof s.tts === 'boolean') ttsCheck.checked = s.tts;
           if (s.wsUrl) wsUrlInput.value = s.wsUrl;
         } catch (e) {}
-        applySettings();
+
+        try {
+          const savedRewards = JSON.parse(localStorage.getItem(STORAGE_REWARDS) || 'null');
+          if (Array.isArray(savedRewards) && savedRewards.length > 0) rewards = savedRewards;
+        } catch (e) {}
+        rewardsTextarea.value = rewards.join('\n');
+
+        try {
+          const savedHist = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+          if (Array.isArray(savedHist)) historyLog = savedHist;
+        } catch (e) {}
       }
 
       function saveSettings() {
@@ -666,829 +702,484 @@
           badgeScale: Number(badgeScaleSlider.value) || 1,
           historyScale: Number(historyScaleSlider.value) || 1,
           fontSize: Number(fontSizeSlider.value) || 16,
-          borderColor: borderColorInput.value || '#facc15',
-          bgColor: bgColorInput.value || '#0f172a',
+          borderColor: borderColorInput.value,
+          bgColor: bgColorInput.value,
           alwaysVisible: alwaysVisibleCheck.checked,
           minTip: Number(minTipInput.value) || 10,
           minGift: Number(minGiftInput.value) || 2,
           sfx: sfxCheck.checked,
+          wheelEnabled: isWheelEnabled,
           tts: ttsCheck.checked,
           wsUrl: wsUrlInput.value.trim()
         };
-        try { localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(s)); } catch (e) {}
+        localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(s));
       }
 
-      function hexToRgba(hex, alpha) {
+      function hexToRgba(hex, alpha = 0.92) {
         const clean = hex.replace('#', '');
-        const r = parseInt(clean.substring(0, 2), 16) || 0;
-        const g = parseInt(clean.substring(2, 4), 16) || 0;
-        const b = parseInt(clean.substring(4, 6), 16) || 0;
+        const r = parseInt(clean.substring(0, 2), 16) || 15;
+        const g = parseInt(clean.substring(2, 4), 16) || 23;
+        const b = parseInt(clean.substring(4, 6), 16) || 42;
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
       }
 
       function applySettings() {
-        stageAnchor.className = positionSelect.value;
-        const cScale = Number(carouselScaleSlider.value) || 1;
-        const bScale = Number(badgeScaleSlider.value) || 1;
-        const hScale = Number(historyScaleSlider.value) || 1;
-        const fSize = Number(fontSizeSlider.value) || 16;
-        const borderHex = borderColorInput.value || '#facc15';
-        const bgHex = bgColorInput.value || '#0f172a';
-
-        document.documentElement.style.setProperty('--overlay-scale', cScale);
-        document.documentElement.style.setProperty('--badge-scale', bScale);
-        document.documentElement.style.setProperty('--history-scale', hScale);
-        document.documentElement.style.setProperty('--reel-font-size', `${fSize}px`);
-        document.documentElement.style.setProperty('--accent', borderHex);
-        document.documentElement.style.setProperty('--accent-glow', hexToRgba(borderHex, 0.45));
-        document.documentElement.style.setProperty('--panel-bg', hexToRgba(bgHex, 0.92));
-
-        carouselScaleVal.textContent = `${cScale.toFixed(2)}x`;
-        badgeScaleVal.textContent = `${bScale.toFixed(2)}x`;
-        historyScaleVal.textContent = `${hScale.toFixed(2)}x`;
-        fontSizeVal.textContent = `${fSize}px`;
-
-        if (alwaysVisibleCheck.checked) {
+        overlayRoot.className = positionSelect.value;
+        document.documentElement.style.setProperty('--carousel-scale', carouselScaleSlider.value);
+        document.documentElement.style.setProperty('--badge-scale', badgeScaleSlider.value);
+        document.documentElement.style.setProperty('--history-scale', historyScaleSlider.value);
+        document.documentElement.style.setProperty('--font-size', `${fontSizeSlider.value}px`);
+        document.documentElement.style.setProperty('--border-color', borderColorInput.value);
+        document.documentElement.style.setProperty('--bg-color', hexToRgba(bgColorInput.value, 0.93));
+        if (alwaysVisibleCheck.checked && isWheelEnabled) {
           carouselShell.classList.add('visible');
         }
       }
 
-      // Logging
-      function addLog(kind, title, detail = '') {
-        const line = document.createElement('div');
-        const ts = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        const color = kind === 'error' ? 'text-rose-400' : kind === 'trigger' ? 'text-sky-300' : 'text-slate-300';
-        line.className = color;
-        line.textContent = `[${ts}] ${title}${detail ? ' ' + detail : ''}`;
-        eventLog.prepend(line);
-        while (eventLog.children.length > 40) eventLog.removeChild(eventLog.lastChild);
-      }
-
-      // Web Audio SFX + Mobile TTS Unlock
-      function ensureAudio() {
-        if (!audioCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
-        }
-        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        return audioCtx;
-      }
-
-      function unlockMobileAudio() {
-        ensureAudio();
-        if (!ttsUnlocked) {
-          ttsUnlocked = true;
-          try {
-            ttsAudio.src = 'data:audio/mp3;base64,//uQxAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQCA' +
-              '////////////////////////////////////////////////////////////////////';
-            const p = ttsAudio.play();
-            if (p && p.catch) p.catch(() => {});
-          } catch (e) {}
-          if ('speechSynthesis' in window) {
-            try {
-              const silent = new SpeechSynthesisUtterance('');
-              silent.volume = 0;
-              window.speechSynthesis.speak(silent);
-            } catch (e) {}
-          }
-        }
-      }
-
-      function playTickSound() {
-        if (!sfxCheck.checked) return;
-        const ac = ensureAudio();
-        if (!ac) return;
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(640 + Math.random() * 140, ac.currentTime);
-        gain.gain.setValueAtTime(0.06, ac.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.045);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start();
-        osc.stop(ac.currentTime + 0.05);
-      }
-
-      function playWinSound() {
-        if (!sfxCheck.checked) return;
-        const ac = ensureAudio();
-        if (!ac) return;
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, i) => {
-          const osc = ac.createOscillator();
-          const gain = ac.createGain();
-          osc.type = 'sine';
-          const t = ac.currentTime + i * 0.09;
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.11, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-          osc.connect(gain);
-          gain.connect(ac.destination);
-          osc.start(t);
-          osc.stop(t + 0.48);
-        });
-      }
-
-      function playAwardedAlert() {
-        if (!sfxCheck.checked) return;
-        const ac = ensureAudio();
-        if (!ac) return;
-        const notes = [659.25, 880.0];
-        notes.forEach((freq, i) => {
-          const osc = ac.createOscillator();
-          const gain = ac.createGain();
-          osc.type = 'sine';
-          const t = ac.currentTime + i * 0.11;
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.12, t);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-          osc.connect(gain);
-          gain.connect(ac.destination);
-          osc.start(t);
-          osc.stop(t + 0.35);
-        });
-      }
-
-      function speakResult(text, force = false) {
-        if (!force && !ttsCheck.checked) return;
-        const safeText = String(text || '').slice(0, 180);
-        const mp3Url = `https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=${encodeURIComponent(safeText)}`;
-
-        const ac = ensureAudio();
-        if (ac) {
-          fetch(mp3Url)
-            .then((res) => {
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return res.arrayBuffer();
-            })
-            .then((buf) => ac.decodeAudioData(buf))
-            .then((decoded) => {
-              const src = ac.createBufferSource();
-              src.buffer = decoded;
-              src.connect(ac.destination);
-              src.start(0);
-              addLog('system', 'TTS played via Web Audio');
-            })
-            .catch((err) => {
-              addLog('error', 'WebAudio TTS failed:', err.message || 'blocked');
-              // Fallback to HTML5 Audio if fetch/decode fails
-              try {
-                ttsAudio.pause();
-                ttsAudio.src = mp3Url;
-                ttsAudio.volume = 1;
-                const p = ttsAudio.play();
-                if (p && p.catch) p.catch((e2) => addLog('error', 'Audio fallback blocked:', e2.message || 'failed'));
-              } catch (e) {}
-            });
-          return;
-        }
-
-        addLog('error', 'TTS error:', 'Web Audio unavailable');
-      }
-
-      window.testTTS = () => {
-        unlockMobileAudio();
-        speakResult('Text to speech test working', true);
-        addLog('system', 'MP3 TTS test triggered (Brian)');
+      window.saveRewards = () => {
+        const lines = rewardsTextarea.value
+          .split('\n')
+          .map(l => l.trim())
+          .filter(Boolean);
+        if (lines.length === 0) return;
+        rewards = lines;
+        localStorage.setItem(STORAGE_REWARDS, JSON.stringify(rewards));
+        buildReel();
+        addLog('system', `Saved ${rewards.length} rewards`);
       };
 
-      // Confetti
-      function resizeConfetti() {
-        confettiCanvas.width = window.innerWidth;
-        confettiCanvas.height = window.innerHeight;
-      }
-
-      function launchConfetti() {
-        resizeConfetti();
-        const colors = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#ffffff'];
-        for (let i = 0; i < 90; i++) {
-          confettiParticles.push({
-            x: window.innerWidth / 2 + (Math.random() - 0.5) * 260,
-            y: window.innerHeight * 0.28,
-            vx: (Math.random() - 0.5) * 12,
-            vy: -Math.random() * 10 - 4,
-            size: Math.random() * 7 + 4,
-            color: colors[Math.floor(Math.random() * colors.length)],
-            rot: Math.random() * 360,
-            vrot: (Math.random() - 0.5) * 12,
-            life: 110 + Math.random() * 40
-          });
-        }
-        if (!confettiAnimId) stepConfetti();
-      }
-
-      function stepConfetti() {
-        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-        confettiParticles = confettiParticles.filter((p) => p.life > 0);
-        for (const p of confettiParticles) {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += 0.28;
-          p.rot += p.vrot;
-          p.life -= 1;
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate((p.rot * Math.PI) / 180);
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 40));
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
-          ctx.restore();
-        }
-        if (confettiParticles.length > 0) {
-          confettiAnimId = requestAnimationFrame(stepConfetti);
-        } else {
-          confettiAnimId = null;
-          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-        }
-      }
-
-      // Reel rendering
+      // Reel Rendering
+      const REEL_LOOPS = 8;
       function buildReel() {
         reelTrack.innerHTML = '';
         for (let loop = 0; loop < REEL_LOOPS; loop++) {
-          items.forEach((label, idx) => {
-            const el = document.createElement('div');
-            el.className = 'reel-item';
-            el.dataset.loop = loop;
-            el.dataset.idx = idx;
-            el.textContent = label;
-            reelTrack.appendChild(el);
-          });
+          for (let i = 0; i < rewards.length; i++) {
+            const div = document.createElement('div');
+            div.className = 'reel-item';
+            div.dataset.index = i;
+            div.textContent = rewards[i];
+            reelTrack.appendChild(div);
+          }
         }
-        setTrackOffset(getOffsetForIndex(items.length * 1));
+        reelTrack.style.transform = `translateY(${CENTER_OFFSET}px)`;
       }
 
-      function getOffsetForIndex(globalIdx) {
-        return (globalIdx - 2) * SLOT_HEIGHT;
-      }
-
-      function setTrackOffset(offsetY) {
-        currentOffsetY = offsetY;
-        reelTrack.style.transform = `translate3d(0, ${-offsetY}px, 0)`;
-      }
-
-      function clearWinnerHighlight() {
-        reelTrack.querySelectorAll('.reel-item.winner').forEach((el) => el.classList.remove('winner'));
-      }
-
-      // Awarded Badge
-      function flashAwardedBadge() {
-        updateQueueUI();
-        if (isAwardedBadgeHidden || (eventQueue.length === 0 && !activeEvent)) return;
-        awardedBadge.classList.remove('awarded-pop');
-        void awardedBadge.offsetWidth;
-        awardedBadge.classList.add('awarded-pop');
-        playAwardedAlert();
-      }
-
-      window.showAwardedBadge = (visible = true) => {
-        isAwardedBadgeHidden = !visible;
-        updateQueueUI();
-      };
-
-      window.toggleAwardedBadge = () => {
-        isAwardedBadgeHidden = !isAwardedBadgeHidden;
-        updateQueueUI();
-      };
-
-      // Queue UI
+      // Queue & UI Updates
       function updateQueueUI() {
-        const count = eventQueue.length;
-        queuePill.textContent = `Queue: ${count}`;
-        dockQueueCount.textContent = `${count} waiting`;
-        queuePanelCount.textContent = `${count} waiting`;
+        const count = eventQueue.length + (activeEvent ? 1 : 0);
+        queuePill.textContent = isWheelEnabled ? `${count} queued` : 'DISABLED';
+        queuePill.className = isWheelEnabled
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/30 shrink-0';
 
-        if (count > 0 && !isAwardedBadgeHidden) {
-          awardedBadgeText.textContent = count === 1 ? `SPIN AWARDED • ${eventQueue[0].username}` : `${count} SPINS AWARDED • Next: ${eventQueue[0].username}`;
-          awardedBadge.classList.add('visible');
-        } else if (activeEvent && !isAwardedBadgeHidden && !isSpinning) {
-          awardedBadgeText.textContent = `READY • ${activeEvent.username}`;
-          awardedBadge.classList.add('visible');
-        } else {
-          awardedBadge.classList.remove('visible');
+        queueList.innerHTML = '';
+        const list = activeEvent ? [{ ...activeEvent, active: true }, ...eventQueue] : [...eventQueue];
+        if (list.length === 0) {
+          queueList.innerHTML = '<div class="text-slate-400 italic text-center py-4">No spins waiting in queue.</div>';
+          return;
         }
-
-        if (count === 0) {
-          dockQueueList.innerHTML = '<div class="text-[11px] text-slate-500 italic">Queue is empty.</div>';
-          queuePanelList.innerHTML = '<div class="text-xs text-slate-400 italic">No chatters waiting in queue.</div>';
-        } else {
-          dockQueueList.innerHTML = eventQueue.map((ev, i) => `
-            <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded px-2 py-1 text-[11px]">
-              <span class="font-semibold text-white truncate">${i + 1}. ${escapeHtml(ev.username)}</span>
-              <span class="text-[10px] text-amber-300 shrink-0 ml-2">${escapeHtml(ev.eyebrow)}</span>
+        list.forEach((ev, idx) => {
+          const row = document.createElement('div');
+          row.className = 'p-2 rounded-xl bg-slate-900/90 border border-slate-700 flex items-center justify-between gap-2';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate">${ev.active ? '▶ ' : `${idx + 1}. `}${ev.username}</div>
+              <div class="text-[10px] text-sky-400">${ev.eyebrow}</div>
             </div>
-          `).join('');
-          queuePanelList.innerHTML = eventQueue.map((ev, i) => `
-            <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700/70 rounded-xl px-3 py-2">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-white truncate">${i + 1}. ${escapeHtml(ev.username)}</div>
-                <div class="text-[11px] text-amber-300">${escapeHtml(ev.eyebrow)}</div>
-              </div>
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40">Waiting</span>
-            </div>
-          `).join('');
-        }
+            ${ev.active ? '<span class="text-[10px] font-bold text-amber-300">UP NEXT</span>' : ''}
+          `;
+          queueList.appendChild(row);
+        });
       }
 
-      // History / Rewards UI
       function renderHistory() {
-        const total = spinHistory.length;
-        const remaining = spinHistory.filter((item) => !item.done).length;
-        historyCount.textContent = `${total} total • ${remaining} remaining`;
-
-        if (total === 0) {
-          historyList.innerHTML = '<div class="text-xs text-slate-400 italic">No rewards rolled yet.</div>';
+        historyList.innerHTML = '';
+        if (historyLog.length === 0) {
+          historyList.innerHTML = '<div class="text-slate-400 italic text-center py-4">No rewards spun yet.</div>';
           return;
         }
-
-        historyList.innerHTML = spinHistory.map((item, idx) => `
-          <div class="flex items-start gap-2.5 p-2.5 rounded-xl border ${item.done ? 'bg-slate-900/50 border-slate-800 opacity-60' : 'bg-slate-800/80 border-slate-700/80'}">
-            <button onclick="window.toggleHistoryDone(${idx})" class="mt-0.5 w-5 h-5 shrink-0 rounded-md border flex items-center justify-center text-[11px] font-bold ${item.done ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-900 border-slate-600 text-transparent hover:border-sky-400'}">✓</button>
-            <div class="min-w-0 flex-1">
-              <div class="text-xs font-bold leading-snug ${item.done ? 'line-through text-slate-400' : 'text-white'}">#${idx + 1} ${escapeHtml(item.label)}</div>
-              <div class="text-[10px] text-sky-300/90 mt-0.5">${escapeHtml(item.username || 'Viewer')} • ${escapeHtml(item.eyebrow || 'Reward')}</div>
+        historyLog.slice(0, 30).forEach(entry => {
+          const row = document.createElement('div');
+          row.className = 'p-2 rounded-xl bg-slate-900/90 border border-slate-700';
+          row.innerHTML = `
+            <div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
+              <span class="font-bold text-sky-300">${entry.username}</span>
+              <span>${entry.time}</span>
             </div>
-          </div>
-        `).join('');
+            <div class="font-bold text-amber-200">${entry.reward}</div>
+          `;
+          historyList.appendChild(row);
+        });
       }
 
-      window.showHistory = (visible = true) => {
-        clearTimeout(historyAutoCloseTimer);
-        isHistoryVisible = Boolean(visible);
-        renderHistory();
-        if (isHistoryVisible) {
-          isQueueVisible = false;
-          queuePanel.classList.remove('visible');
-          carouselShell.classList.remove('visible');
-          historyPanel.classList.add('visible');
-        } else {
-          historyPanel.classList.remove('visible');
-        }
-      };
-
-      window.toggleHistory = () => window.showHistory(!isHistoryVisible);
-
-      window.showQueuePanel = (visible = true) => {
-        isQueueVisible = Boolean(visible);
+      function flashAwardedBadge() {
+        const count = eventQueue.length + (activeEvent ? 1 : 0);
+        awardedBadge.textContent = `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`;
+        awardedBadge.classList.add('visible');
+        clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(() => awardedBadge.classList.remove('visible'), 5000);
         updateQueueUI();
-        if (isQueueVisible) {
-          isHistoryVisible = false;
-          historyPanel.classList.remove('visible');
-          carouselShell.classList.remove('visible');
-          queuePanel.classList.add('visible');
-        } else {
-          queuePanel.classList.remove('visible');
-        }
-      };
-
-      window.toggleQueuePanel = () => window.showQueuePanel(!isQueueVisible);
-
-      window.toggleHistoryDone = (idx) => {
-        if (!spinHistory[idx]) return;
-        spinHistory[idx].done = !spinHistory[idx].done;
-        saveHistory();
-        renderHistory();
-        if (spinHistory[idx].done) {
-          checkAutoCloseRewards();
-        } else {
-          clearTimeout(historyAutoCloseTimer);
-        }
-      };
-
-      function checkAutoCloseRewards() {
-        clearTimeout(historyAutoCloseTimer);
-        if (spinHistory.length > 0 && spinHistory.every((item) => item.done) && isHistoryVisible) {
-          addLog('system', 'All rewards completed', 'Closing Rewards panel in 10s');
-          historyAutoCloseTimer = setTimeout(() => {
-            if (isHistoryVisible && spinHistory.length > 0 && spinHistory.every((item) => item.done)) {
-              window.showHistory(false);
-            }
-          }, 10000);
-        }
       }
 
-      window.markNextDone = (specificNumber = null) => {
-        if (spinHistory.length === 0) {
-          addLog('system', 'Mark Done skipped:', 'No rewards in list');
-          return;
-        }
-        let targetIdx = -1;
-        if (specificNumber !== null && Number.isInteger(specificNumber) && specificNumber >= 1 && specificNumber <= spinHistory.length) {
-          targetIdx = specificNumber - 1;
-        } else {
-          targetIdx = spinHistory.findIndex((item) => !item.done);
-        }
-        if (targetIdx === -1) {
-          addLog('system', 'Mark Done skipped:', 'All rewards are already done');
-          return;
-        }
-        spinHistory[targetIdx].done = true;
-        saveHistory();
-        renderHistory();
-        addLog('trigger', `Marked #${targetIdx + 1} Done:`, spinHistory[targetIdx].label);
-        checkAutoCloseRewards();
-      };
-
-      window.markDoneFromInput = () => {
-        const raw = doneIndexInput.value.trim();
-        const num = raw ? parseInt(raw, 10) : null;
-        window.markNextDone(Number.isFinite(num) ? num : null);
-        doneIndexInput.value = '';
-      };
-
-      window.clearDoneHistory = () => {
-        clearTimeout(historyAutoCloseTimer);
-        const before = spinHistory.length;
-        spinHistory = spinHistory.filter((item) => !item.done);
-        saveHistory();
-        renderHistory();
-        addLog('system', `Cleared ${before - spinHistory.length} completed reward(s)`);
-      };
-
-      window.resetHistory = () => {
-        clearTimeout(historyAutoCloseTimer);
-        spinHistory = [];
-        saveHistory();
-        renderHistory();
-        addLog('system', 'Rewards list reset');
-      };
-
-      window.resetQueue = () => {
-        eventQueue = [];
-        activeEvent = null;
-        updateQueueUI();
-        addLog('system', 'Pending queue cleared');
-      };
-
-      // Queue & Trigger Handling
       function enqueueEvent(ev) {
+        if (!isWheelEnabled) {
+          addLog('system', 'Ignored (wheel disabled):', `${ev.username} (${ev.eyebrow})`);
+          return;
+        }
         eventQueue.push(ev);
         addLog('trigger', `Queued (${ev.eyebrow}):`, ev.username);
         flashAwardedBadge();
       }
 
-      window.simulateEvent = (kind) => {
-        if (kind === 'tip') {
-          enqueueEvent({ type: 'tip', username: 'TestTipper', amount: 15, eyebrow: 'Tip • $15' });
-        } else {
-          enqueueEvent({ type: 'gift', username: 'TestGifter', count: 3, eyebrow: '3 Gift Subs' });
-        }
+      window.clearQueue = () => {
+        eventQueue = [];
+        activeEvent = null;
+        carouselEyebrow.textContent = 'NYC IRL Wheel';
+        carouselTitle.textContent = 'Waiting for Reward';
+        resultBanner.textContent = 'Queue cleared';
+        updateQueueUI();
+        addLog('system', 'Queue cleared');
       };
 
-      function handleIncomingData(data) {
-        if (!data || typeof data !== 'object') return;
-
-        // Actions
-        if (data.action) {
-          const act = String(data.action).toLowerCase();
-          if (act === 'show' || act === 'showwheel') return window.toggleWheelVisibility();
-          if (act === 'spin' || act === 'spinwheel') return window.manualSpin(data.winIndex, data.seed);
-          if (act === 'hide' || act === 'hidewheel') return window.hideOverlay(true);
-          if (act === 'history' || act === 'rewards') return window.toggleHistory();
-          if (act === 'showhistory' || act === 'showrewards') return window.showHistory(true);
-          if (act === 'hidehistory' || act === 'hiderewards') return window.showHistory(false);
-          if (act === 'queue') return window.toggleQueuePanel();
-          if (act === 'showqueue') return window.showQueuePanel(true);
-          if (act === 'hidequeue') return window.showQueuePanel(false);
-          if (act === 'hideawarded') return window.showAwardedBadge(false);
-          if (act === 'showawarded') return window.showAwardedBadge(true);
-          if (act === 'toggleawarded') return window.toggleAwardedBadge();
-          if (act === 'done') return window.markNextDone(data.number ? Number(data.number) : null);
-          if (act === 'cleardone') return window.clearDoneHistory();
-          if (act === 'resethistory' || act === 'resetrewards') return window.resetHistory();
-          if (act === 'resetqueue') return window.resetQueue();
+      // Kill-Switch (!disablewheel / !enablewheel / !togglewheel)
+      window.setWheelEnabled = (enabled) => {
+        isWheelEnabled = Boolean(enabled);
+        wheelEnabledCheck.checked = isWheelEnabled;
+        saveSettings();
+        if (!isWheelEnabled) {
+          window.hideOverlay(true);
+          awardedBadge.classList.remove('visible');
+          addLog('trigger', 'Wheel DISABLED via command');
+        } else {
+          addLog('trigger', 'Wheel ENABLED via command');
         }
+        updateQueueUI();
+      };
 
-        // Tip Event
-        if (data.type === 'tip') {
-          const amt = Number(data.amount) || 0;
-          const minTip = Number(minTipInput.value) || 10;
-          const user = String(data.username || 'Someone');
-          if (amt >= minTip) {
-            enqueueEvent({ type: 'tip', username: user, amount: amt, eyebrow: `Tip • $${amt}` });
-          } else {
-            addLog('system', `Below threshold (tip $${amt} < $${minTip}):`, user);
-          }
+      window.toggleWheelEnabled = () => window.setWheelEnabled(!isWheelEnabled);
+
+      // Panels
+      window.showHistory = () => {
+        window.hideOverlay(true);
+        window.hideQueue();
+        renderHistory();
+        isHistoryVisible = true;
+        historyPanel.classList.add('visible');
+      };
+      window.hideHistory = () => {
+        isHistoryVisible = false;
+        historyPanel.classList.remove('visible');
+      };
+      window.toggleHistory = () => (isHistoryVisible ? window.hideHistory() : window.showHistory());
+
+      window.showQueue = () => {
+        window.hideOverlay(true);
+        window.hideHistory();
+        updateQueueUI();
+        isQueueVisible = true;
+        queuePanel.classList.add('visible');
+      };
+      window.hideQueue = () => {
+        isQueueVisible = false;
+        queuePanel.classList.remove('visible');
+      };
+      window.toggleQueue = () => (isQueueVisible ? window.hideQueue() : window.showQueue());
+
+      // Overlay Show / Hide / Toggle (with 350ms debounce)
+      window.hideOverlay = (force = false) => {
+        clearTimeout(hideTimer);
+        if (alwaysVisibleCheck.checked && !force) return;
+        carouselShell.classList.remove('visible');
+      };
+
+      window.showNext = () => {
+        if (!isWheelEnabled) {
+          addLog('error', 'Blocked:', 'Wheel is currently disabled (!enablewheel to turn on)');
           return;
         }
-
-        // Gift Sub Event
-        if (data.type === 'gift' || data.type === 'giftsub') {
-          const count = Number(data.count || data.gifts || data.amount) || 0;
-          const minGift = Number(minGiftInput.value) || 2;
-          const user = String(data.username || 'Someone');
-          if (count >= minGift) {
-            enqueueEvent({ type: 'gift', username: user, count, eyebrow: `${count} Gift Subs` });
-          } else {
-            addLog('system', `Below threshold (${count} gift < ${minGift}):`, user);
-          }
+        clearTimeout(hideTimer);
+        window.hideHistory();
+        window.hideQueue();
+        if (!activeEvent && eventQueue.length > 0) {
+          activeEvent = eventQueue.shift();
         }
-      }
+        if (activeEvent) {
+          carouselEyebrow.textContent = activeEvent.eyebrow;
+          carouselTitle.textContent = activeEvent.username;
+          resultBanner.textContent = 'Type !spinwheel to spin!';
+        } else {
+          carouselEyebrow.textContent = 'NYC IRL Wheel';
+          carouselTitle.textContent = 'Waiting for Reward';
+          resultBanner.textContent = 'No pending spins';
+        }
+        updateQueueUI();
+        carouselShell.classList.add('visible');
+      };
 
-      // Show & Spin Flow
       window.toggleWheelVisibility = () => {
+        if (!isWheelEnabled) {
+          addLog('error', 'Blocked:', 'Wheel is currently disabled (!enablewheel to turn on)');
+          return;
+        }
         if (isSpinning) return;
+        const now = Date.now();
+        if (now - lastToggleAt < 350) return;
+        lastToggleAt = now;
+
         if (carouselShell.classList.contains('visible')) {
           window.hideOverlay(true);
           addLog('trigger', 'Wheel hidden (!showwheel)');
         } else {
           window.showNext();
-        }
-      };
-
-      window.showNext = () => {
-        if (isSpinning) return;
-        clearTimeout(hideTimer);
-
-        if (!activeEvent && eventQueue.length > 0) {
-          activeEvent = eventQueue.shift();
-          updateQueueUI();
-        }
-
-        // Minimize queue / history panels while showing wheel
-        if (isQueueVisible) window.showQueuePanel(false);
-        if (isHistoryVisible) {
-          restoreHistoryAfterSpin = true;
-          historyPanel.classList.remove('visible');
-        }
-
-        if (activeEvent) {
-          eventEyebrow.textContent = activeEvent.eyebrow || 'Reward';
-          eventTitle.textContent = activeEvent.username || 'Viewer';
-          addLog('trigger', 'Loaded on wheel:', activeEvent.username);
-        } else {
-          eventEyebrow.textContent = 'Ready';
-          eventTitle.textContent = 'Waiting for Reward';
           addLog('trigger', 'Wheel shown (!showwheel)');
         }
-
-        resultFooter.classList.add('hidden');
-        clearWinnerHighlight();
-        carouselShell.classList.add('visible');
       };
 
-      window.manualSpin = (forcedWinIndex = null, forcedSeed = null) => {
-        if (isSpinning) return;
+      // Deterministic Seeded PRNG for Synced Spins
+      function seededRandom(seed) {
+        let s = Number(seed) || Date.now();
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        return s / 4294967296;
+      }
 
-        // Restrict spinning to only when there is a reward in queue or loaded as activeEvent
-        if (!activeEvent && eventQueue.length === 0) {
-          addLog('error', 'Spin blocked:', 'Reward queue is empty');
+      // Spin Flow
+      window.manualSpin = (forcedWinIndex = null, forcedSeed = null) => {
+        if (!isWheelEnabled) {
+          addLog('error', 'Spin blocked:', 'Wheel is currently disabled (!enablewheel to turn on)');
           return;
         }
-
-        if (!activeEvent) {
+        if (isSpinning) return;
+        if (!activeEvent && eventQueue.length > 0) {
           activeEvent = eventQueue.shift();
-          updateQueueUI();
         }
-
-        if (isQueueVisible) window.showQueuePanel(false);
-        if (isHistoryVisible) {
-          restoreHistoryAfterSpin = true;
-          historyPanel.classList.remove('visible');
-        }
-
-        eventEyebrow.textContent = activeEvent.eyebrow || 'Reward';
-        eventTitle.textContent = activeEvent.username || 'Viewer';
-        resultFooter.classList.add('hidden');
-        clearWinnerHighlight();
-        carouselShell.classList.add('visible');
-        startSpin(activeEvent, forcedWinIndex, forcedSeed);
-      };
-
-      function startSpin(ev, forcedWinIndex = null, forcedSeed = null) {
-        isSpinning = true;
+        window.hideHistory();
+        window.hideQueue();
         clearTimeout(hideTimer);
 
-        let winIdx;
-        if (Number.isInteger(forcedWinIndex) && forcedWinIndex >= 0) {
-          winIdx = forcedWinIndex % items.length;
+        const runner = activeEvent || { username: 'Manual Spin', eyebrow: 'Test Wheel' };
+        carouselEyebrow.textContent = runner.eyebrow;
+        carouselTitle.textContent = runner.username;
+        resultBanner.textContent = 'Spinning...';
+        carouselShell.classList.add('visible');
+
+        let winIndex;
+        if (typeof forcedWinIndex === 'number' && forcedWinIndex >= 0 && forcedWinIndex < rewards.length) {
+          winIndex = forcedWinIndex;
         } else if (forcedSeed !== null && forcedSeed !== undefined) {
-          winIdx = Math.abs(Number(forcedSeed)) % items.length;
+          winIndex = Math.floor(seededRandom(forcedSeed) * rewards.length);
         } else {
-          winIdx = Math.floor(Math.random() * items.length);
+          winIndex = Math.floor(Math.random() * rewards.length);
         }
-        const targetLoop = Math.max(4, REEL_LOOPS - 2);
-        const targetGlobalIdx = targetLoop * items.length + winIdx;
-        const startOffset = getOffsetForIndex(items.length + Math.floor(Math.random() * items.length));
-        const endOffset = getOffsetForIndex(targetGlobalIdx);
+
+        const totalSpins = 4;
+        const targetIndex = totalSpins * rewards.length + winIndex;
+        const targetY = CENTER_OFFSET - targetIndex * ITEM_HEIGHT;
+        const startY = CENTER_OFFSET;
         const duration = 4200;
         const startTime = performance.now();
-        let lastTickIndex = -1;
+        let lastStep = -1;
+
+        isSpinning = true;
+        reelTrack.querySelectorAll('.reel-item').forEach(el => el.classList.remove('winner'));
+
+        function easeOutQuart(t) {
+          return 1 - Math.pow(1 - t, 4);
+        }
 
         function frame(now) {
           const elapsed = now - startTime;
-          const t = Math.min(1, elapsed / duration);
-          const eased = 1 - Math.pow(1 - t, 3.6);
-          const curOffset = startOffset + (endOffset - startOffset) * eased;
-          setTrackOffset(curOffset);
+          const t = Math.min(elapsed / duration, 1);
+          const eased = easeOutQuart(t);
+          const currentY = startY + (targetY - startY) * eased;
+          reelTrack.style.transform = `translateY(${currentY}px)`;
 
-          const curCenterIdx = Math.round(curOffset / SLOT_HEIGHT);
-          if (curCenterIdx !== lastTickIndex) {
-            lastTickIndex = curCenterIdx;
-            playTickSound();
+          const step = Math.floor(Math.abs(currentY - CENTER_OFFSET) / ITEM_HEIGHT);
+          if (step !== lastStep) {
+            lastStep = step;
+            playTick();
           }
 
           if (t < 1) {
             requestAnimationFrame(frame);
-          } else {
-            finishSpin(ev, winIdx, targetLoop);
+            return;
+          }
+
+          isSpinning = false;
+          const winnerText = rewards[winIndex];
+          const winnerEl = reelTrack.children[targetIndex];
+          if (winnerEl) winnerEl.classList.add('winner');
+
+          resultBanner.textContent = `🏆 ${winnerText}`;
+          playWinChime();
+          launchConfetti();
+          speakResult(`${runner.username} won: ${winnerText}`);
+
+          historyLog.unshift({
+            username: runner.username,
+            eyebrow: runner.eyebrow,
+            reward: winnerText,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          });
+          localStorage.setItem(STORAGE_HISTORY, JSON.stringify(historyLog.slice(0, 100)));
+          addLog('trigger', `Winner (${runner.username}):`, winnerText);
+
+          activeEvent = null;
+          updateQueueUI();
+
+          const delay = (Number(autohideInput.value) || 0) * 1000;
+          if (delay > 0 && !alwaysVisibleCheck.checked) {
+            hideTimer = setTimeout(() => window.hideOverlay(false), delay);
           }
         }
+
         requestAnimationFrame(frame);
-      }
-
-      function finishSpin(ev, winIdx, targetLoop) {
-        isSpinning = false;
-        const winnerLabel = items[winIdx];
-
-        const winEl = reelTrack.querySelector(`.reel-item[data-loop="${targetLoop}"][data-idx="${winIdx}"]`);
-        if (winEl) winEl.classList.add('winner');
-
-        resultText.textContent = winnerLabel;
-        resultFooter.classList.remove('hidden');
-
-        playWinSound();
-        launchConfetti();
-        speakResult(`${ev.username} won ${winnerLabel}`);
-
-        clearTimeout(historyAutoCloseTimer);
-        spinHistory.push({
-          label: winnerLabel,
-          username: ev.username,
-          eyebrow: ev.eyebrow,
-          done: false,
-          timestamp: Date.now()
-        });
-        saveHistory();
-        renderHistory();
-        addLog('trigger', `Won (${ev.username}):`, winnerLabel);
-
-        activeEvent = null;
-        updateQueueUI();
-
-        const autoHideSec = Number(autohideInput.value) || 0;
-        if (!alwaysVisibleCheck.checked && autoHideSec > 0) {
-          hideTimer = setTimeout(() => {
-            window.hideOverlay();
-            if (restoreHistoryAfterSpin) {
-              restoreHistoryAfterSpin = false;
-              window.showHistory(true);
-            }
-          }, autoHideSec * 1000);
-        }
-      }
-
-      window.hideOverlay = (force = false) => {
-        clearTimeout(hideTimer);
-        if (force || !alwaysVisibleCheck.checked) {
-          carouselShell.classList.remove('visible');
-        }
       };
 
-      // Dock toggle
-      window.toggleDock = () => dock.classList.toggle('hidden-dock');
+      // Local Test Buttons
+      window.testTip = () => enqueueEvent({ username: 'TestTipper', eyebrow: `$${minTipInput.value} Tip` });
+      window.testGift = () => enqueueEvent({ username: 'TestGifter', eyebrow: `${minGiftInput.value} Gift Subs` });
 
-      // Mobile triple-tap hotspot handler
-      mobileHotspot.addEventListener('click', () => {
-        unlockMobileAudio();
-        cornerTapCount += 1;
-        clearTimeout(cornerTapTimer);
-        if (cornerTapCount >= 3) {
-          cornerTapCount = 0;
-          window.toggleDock();
-        } else {
-          cornerTapTimer = setTimeout(() => { cornerTapCount = 0; }, 650);
+      // Incoming WebSocket Payload Handler
+      function handleIncomingData(raw) {
+        let data = raw;
+        if (typeof raw === 'string') {
+          try {
+            data = JSON.parse(raw);
+          } catch (e) {
+            return;
+          }
         }
-      });
 
-      // Items editor
-      window.saveItemsFromEditor = () => {
-        const parsed = itemsTextarea.value
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean);
-        if (parsed.length < 2) {
-          addLog('error', 'List too short:', 'Need at least 2 items');
-          return;
+        // Unwrap Streamer.bot Custom / General event envelope
+        if (data && data.event && data.data) {
+          if (typeof data.data === 'string') {
+            try { data = JSON.parse(data.data); } catch (e) { return; }
+          } else {
+            data = data.data;
+          }
         }
-        items = parsed;
-        saveItems();
-        buildReel();
-        addLog('system', `Saved ${items.length} wheel items`);
-      };
 
-      // WebSocket Bridge
+        if (!data || typeof data !== 'object') return;
+
+        // Actions
+        if (data.action) {
+          const act = String(data.action).toLowerCase();
+          if (act === 'disable' || act === 'disablewheel') return window.setWheelEnabled(false);
+          if (act === 'enable' || act === 'enablewheel') return window.setWheelEnabled(true);
+          if (act === 'toggleenabled' || act === 'togglewheelenabled') return window.toggleWheelEnabled();
+          if (act === 'show' || act === 'showwheel') return window.toggleWheelVisibility();
+          if (act === 'hide' || act === 'hidewheel') return window.hideOverlay(true);
+          if (act === 'spin' || act === 'spinwheel') {
+            const wIdx = typeof data.winIndex === 'number' ? data.winIndex : null;
+            const seed = data.seed !== undefined ? data.seed : null;
+            return window.manualSpin(wIdx, seed);
+          }
+          if (act === 'history' || act === 'rewards') return window.toggleHistory();
+          if (act === 'queue') return window.toggleQueue();
+          if (act === 'clearqueue' || act === 'resetqueue') return window.clearQueue();
+        }
+
+        // Event Triggers
+        if (data.type === 'tip') {
+          const amount = Number(data.amount) || 0;
+          if (amount >= (Number(minTipInput.value) || 10)) {
+            enqueueEvent({ username: data.username || 'Anonymous', eyebrow: `$${amount} Tip` });
+          }
+        } else if (data.type === 'gift' || data.type === 'giftsub') {
+          const count = Number(data.count || data.amount) || 0;
+          if (count >= (Number(minGiftInput.value) || 2)) {
+            enqueueEvent({ username: data.username || 'Anonymous', eyebrow: `${count} Gift Subs` });
+          }
+        }
+      }
+
+      // WebSocket Client
       window.connectWebSocket = () => {
         const url = wsUrlInput.value.trim();
         if (!url) return;
         saveSettings();
+
         if (ws) {
           try { ws.close(); } catch (e) {}
-          ws = null;
         }
+
         wsStatus.textContent = 'Connecting...';
-        wsDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        wsDot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400';
 
         try {
           ws = new WebSocket(url);
           ws.onopen = () => {
             wsStatus.textContent = 'Connected';
-            wsDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            wsDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-400';
             addLog('system', 'WebSocket connected:', url);
-
-            // Subscribe to Streamer.bot Custom / WebsocketBroadcastString events
-            try {
-              ws.send(JSON.stringify({
-                request: 'Subscribe',
-                events: {
-                  General: ['Custom']
-                },
-                id: 'obs-carousel-sub'
-              }));
-            } catch (err) {}
+            ws.send(JSON.stringify({
+              request: 'Subscribe',
+              id: 'obs-carousel-sub',
+              events: { General: ['Custom'] }
+            }));
           };
-          ws.onmessage = (evt) => {
-            try {
-              const payload = JSON.parse(evt.data);
-              // Ignore Subscribe ack responses
-              if (payload && payload.status === 'ok' && payload.id === 'obs-carousel-sub') return;
-
-              // Handle both direct JSON and Streamer.bot's wrapped { event: ..., data: ... } envelope
-              if (payload && payload.data !== undefined) {
-                const inner = typeof payload.data === 'string' ? JSON.parse(payload.data) : payload.data;
-                if (inner && typeof inner === 'object') {
-                  if (inner.data !== undefined && (inner.action === undefined && inner.type === undefined)) {
-                    const nested = typeof inner.data === 'string' ? JSON.parse(inner.data) : inner.data;
-                    if (nested && typeof nested === 'object') {
-                      handleIncomingData(nested);
-                      return;
-                    }
-                  }
-                  handleIncomingData(inner);
-                  return;
-                }
-              }
-              handleIncomingData(payload);
-            } catch (e) {}
+          ws.onmessage = (evt) => handleIncomingData(evt.data);
+          ws.onclose = () => {
+            wsStatus.textContent = 'Disconnected';
+            wsDot.className = 'inline-block w-2 h-2 rounded-full bg-red-500';
           };
           ws.onerror = () => {
             wsStatus.textContent = 'Error';
-            wsDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-          };
-          ws.onclose = () => {
-            wsStatus.textContent = 'Offline';
-            wsDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+            wsDot.className = 'inline-block w-2 h-2 rounded-full bg-red-500';
           };
         } catch (e) {
           wsStatus.textContent = 'Error';
-          wsDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          addLog('error', 'WS Error:', e.message);
         }
       };
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
+      // Dock Toggle (Keyboard 'H' + Mobile Triple-Tap)
+      window.toggleDock = () => controlDock.classList.toggle('open');
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key.toLowerCase() === 'h') window.toggleDock();
+      });
 
-      // Event Listeners
-      window.addEventListener('pointerdown', unlockMobileAudio, { once: true });
-      window.addEventListener('resize', resizeConfetti);
-      window.addEventListener('message', (e) => handleIncomingData(e.data));
-      window.addEventListener('keydown', (e) => {
-        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-        if (e.key.toLowerCase() === 'h') {
+      let tapCount = 0;
+      let tapTimer = null;
+      dockTapZone.addEventListener('click', () => {
+        tapCount++;
+        clearTimeout(tapTimer);
+        if (tapCount >= 3) {
+          tapCount = 0;
           window.toggleDock();
-        } else if (e.code === 'Space') {
-          e.preventDefault();
-          window.manualSpin();
+        } else {
+          tapTimer = setTimeout(() => { tapCount = 0; }, 500);
         }
       });
 
-      [positionSelect, autohideInput, carouselScaleSlider, badgeScaleSlider, historyScaleSlider, fontSizeSlider, borderColorInput, bgColorInput, alwaysVisibleCheck, minTipInput, minGiftInput, sfxCheck, ttsCheck, wsUrlInput].forEach((el) => {
+      // Settings Listeners
+      [
+        positionSelect, autohideInput, carouselScaleSlider, badgeScaleSlider,
+        historyScaleSlider, fontSizeSlider, borderColorInput, bgColorInput,
+        alwaysVisibleCheck, minTipInput, minGiftInput, sfxCheck,
+        wheelEnabledCheck, ttsCheck, wsUrlInput
+      ].forEach((el) => {
         el.addEventListener('input', () => {
+          isWheelEnabled = wheelEnabledCheck.checked;
           applySettings();
           saveSettings();
+          updateQueueUI();
         });
         el.addEventListener('change', () => {
+          isWheelEnabled = wheelEnabledCheck.checked;
           applySettings();
           saveSettings();
+          updateQueueUI();
         });
       });
 
-      // Init
-      itemsTextarea.value = items.join('\n');
+      // Boot
       loadSettings();
+      applySettings();
       buildReel();
-      renderHistory();
       updateQueueUI();
-      resizeConfetti();
-      addLog('system', 'Overlay ready', `(${items.length} items loaded)`);
-      window.connectWebSocket();
+      if (wsUrlInput.value.trim()) window.connectWebSocket();
     })();
   </script>
 </body>
