@@ -813,7 +813,7 @@
       function speakResult(text, force = false) {
         if (!force && !ttsCheck.checked) return;
         const safeText = String(text || '').slice(0, 180);
-        const mp3Url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=en&client=tw-ob&q=${encodeURIComponent(safeText)}`;
+        const mp3Url = `https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=${encodeURIComponent(safeText)}`;
 
         try {
           ttsAudio.pause();
@@ -823,7 +823,6 @@
           if (playPromise && playPromise.catch) {
             playPromise.catch((err) => {
               addLog('error', 'MP3 TTS blocked:', err.message || 'tap screen first');
-              // Fallback to browser speechSynthesis if available
               if ('speechSynthesis' in window) {
                 try {
                   window.speechSynthesis.cancel();
@@ -841,7 +840,7 @@
       window.testTTS = () => {
         unlockMobileAudio();
         speakResult('Text to speech test working', true);
-        addLog('system', 'MP3 TTS test triggered');
+        addLog('system', 'MP3 TTS test triggered (Brian)');
       };
 
       // Confetti
