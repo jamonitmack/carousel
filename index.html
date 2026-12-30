@@ -176,12 +176,13 @@
 
     .floating-panel {
       position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) scale(var(--history-scale));
-      width: 360px;
-      max-width: 92vw;
-      max-height: 75vh;
+      top: 18px;
+      left: 18px;
+      transform: scale(var(--history-scale));
+      transform-origin: top left;
+      width: 340px;
+      max-width: 90vw;
+      max-height: 70vh;
       background: var(--bg-color);
       border: 2px solid var(--border-color);
       border-radius: 20px;
@@ -228,14 +229,15 @@
       position: fixed;
       right: 12px;
       bottom: 12px;
-      width: 340px;
+      width: 320px;
       max-width: calc(100vw - 24px);
-      max-height: 88vh;
+      max-height: 68vh;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: rgba(15, 23, 42, 0.96);
       border: 1px solid rgba(56, 189, 248, 0.5);
       border-radius: 18px;
-      padding: 14px;
+      padding: 12px;
       color: #e2e8f0;
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
       z-index: 50;
@@ -329,10 +331,11 @@
       <button onclick="window.manualSpin()" class="px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">Spin Wheel</button>
       <button onclick="window.toggleHistory()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Rewards (!rewards)</button>
       <button onclick="window.toggleQueue()" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold">Queue (!queue)</button>
+      <button onclick="window.showAwardedBadge()" class="px-2 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Show Awarded</button>
       <button onclick="window.testTip()" class="px-2 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Test Tip</button>
       <button onclick="window.testGift()" class="px-2 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold">Test Gift Sub</button>
       <button onclick="window.hideOverlay(true)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Force Hide</button>
-      <button onclick="window.clearQueue()" class="px-2 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-white text-xs font-semibold">Clear Queue</button>
+      <button onclick="window.clearQueue()" class="col-span-2 px-2 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-white text-xs font-semibold">Clear Queue</button>
     </div>
 
     <!-- WebSocket Bridge -->
@@ -820,7 +823,7 @@
         badgeTimer = setTimeout(() => awardedBadge.classList.remove('visible'), 5000);
         updateQueueUI();
       }
-
+      window.showAwardedBadge = () => flashAwardedBadge();
       function enqueueEvent(ev) {
         if (!isWheelEnabled) {
           addLog('system', 'Ignored (wheel disabled):', `${ev.username} (${ev.eyebrow})`);
