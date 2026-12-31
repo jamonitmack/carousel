@@ -53,6 +53,15 @@
     #overlay-root.pos-bottom-center { justify-content: center; align-items: flex-end; }
     #overlay-root.pos-bottom-right { justify-content: flex-end; align-items: flex-end; }
 
+    /* Scale wheel inward toward center based on its corner/edge anchor */
+    #overlay-root.pos-top-left #carousel-shell { transform-origin: top left; }
+    #overlay-root.pos-top-center #carousel-shell { transform-origin: top center; }
+    #overlay-root.pos-top-right #carousel-shell { transform-origin: top right; }
+    #overlay-root.pos-center #carousel-shell { transform-origin: center center; }
+    #overlay-root.pos-bottom-left #carousel-shell { transform-origin: bottom left; }
+    #overlay-root.pos-bottom-center #carousel-shell { transform-origin: bottom center; }
+    #overlay-root.pos-bottom-right #carousel-shell { transform-origin: bottom right; }
+
     /* Carousel Shell */
     #carousel-shell {
       position: relative;
@@ -160,7 +169,7 @@
       padding: 8px 18px;
       border-radius: 9999px;
       font-weight: 800;
-      font-size: 13px;
+      font-size: calc(var(--font-size) * 0.85);
       letter-spacing: 0.03em;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
       opacity: 0;
@@ -196,11 +205,28 @@
       z-index: 22;
       display: flex;
       flex-direction: column;
+      font-size: var(--font-size);
     }
 
     .floating-panel.visible {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    /* Apply Font Size slider to panel lists & titles */
+    #history-list,
+    #queue-list {
+      font-size: calc(var(--font-size) * 0.82);
+      line-height: 1.3;
+    }
+
+    #history-list .text-\[10px\],
+    #queue-list .text-\[10px\] {
+      font-size: calc(var(--font-size) * 0.68);
+    }
+
+    .floating-panel h2 {
+      font-size: calc(var(--font-size) * 0.88);
     }
 
     /* Confetti Canvas */
