@@ -1095,6 +1095,7 @@
           playWinChime();
           launchConfetti();
           speakResult(`${runner.username} won: ${winnerText}`);
+          notifyStreamerBotWinner(runner.username, winnerText);
 
           historyLog.unshift({
             username: runner.username,
@@ -1116,6 +1117,25 @@
 
         requestAnimationFrame(frame);
       };
+
+      // Send winning reward back to Streamer.bot ("Carousel - Speak Winner") for Speaker.bot TTS
+      function notifyStreamerBotWinner(winner, reward) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        try {
+          ws.send(JSON.stringify({
+            request: 'DoAction',
+            id: 'carousel-speak-winner',
+            action: { name: 'Carousel - Speak Winner' },
+            args: {
+              winner: winner,
+              reward: reward
+            }
+          }));
+          addLog('trigger', 'Sent to Speaker.bot:', `${winner} won ${reward}`);
+        } catch (e) {
+          addLog('error', 'DoAction failed:', e.message);
+        }
+      }
 
       // Local Test Buttons
       window.testTip = () => enqueueEvent({ username: 'TestTipper', eyebrow: `$${minTipInput.value} Tip` });
