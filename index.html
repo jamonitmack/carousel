@@ -380,6 +380,9 @@
         </label>
         <button onclick="window.testTTS()" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold">Test TTS</button>
       </div>
+      <label class="flex items-center gap-2 text-[11px] text-emerald-300 font-semibold">
+        <input id="speakerbot-check" type="checkbox" checked class="accent-emerald-400" /> Send Winner to Speaker.bot (OBS only)
+      </label>
     </div>
 
     <!-- Layout & Styling -->
@@ -536,7 +539,7 @@
       const sfxCheck = document.getElementById('sfx-check');
       const wheelEnabledCheck = document.getElementById('wheel-enabled-check');
       const ttsCheck = document.getElementById('tts-check');
-
+      const speakerbotCheck = document.getElementById('speakerbot-check');
       const ITEM_HEIGHT = 60;
       const VIEWPORT_HEIGHT = 220;
       const CENTER_OFFSET = (VIEWPORT_HEIGHT - ITEM_HEIGHT) / 2;
@@ -712,6 +715,7 @@
             wheelEnabledCheck.checked = s.wheelEnabled;
           }
           if (typeof s.tts === 'boolean') ttsCheck.checked = s.tts;
+          if (typeof s.sendSpeakerbot === 'boolean') speakerbotCheck.checked = s.sendSpeakerbot;
           if (s.wsUrl) wsUrlInput.value = s.wsUrl;
         } catch (e) {}
 
@@ -744,6 +748,7 @@
           sfx: sfxCheck.checked,
           wheelEnabled: isWheelEnabled,
           tts: ttsCheck.checked,
+          sendSpeakerbot: speakerbotCheck.checked,
           wsUrl: wsUrlInput.value.trim()
         };
         localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(s));
@@ -882,6 +887,7 @@
         isAwardedManuallyHidden = false;
         const count = eventQueue.length + (activeEvent ? 1 : 0);
         awardedBadge.textContent = `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`;
+        awardedBadge.style.display = '';
         awardedBadge.classList.add('visible');
         updateQueueUI();
       }
@@ -891,11 +897,13 @@
         awardedBadge.textContent = count > 0
           ? `🎉 ${count} SPIN${count === 1 ? '' : 'S'} PENDING (!showwheel)`
           : '🎉 1 SPIN PENDING (!showwheel)';
+        awardedBadge.style.display = '';
         awardedBadge.classList.add('visible');
       };
       window.hideAwardedBadge = () => {
         isAwardedManuallyHidden = true;
         awardedBadge.classList.remove('visible');
+        awardedBadge.style.display = 'none';
         addLog('system', 'Awarded badge hidden');
       };
 
@@ -1120,6 +1128,7 @@
 
       // Send winning reward back to Streamer.bot ("Carousel - Speak Winner") for Speaker.bot TTS
       function notifyStreamerBotWinner(winner, reward) {
+        if (!speakerbotCheck.checked) return;
         if (!ws || ws.readyState !== WebSocket.OPEN) return;
         try {
           ws.send(JSON.stringify({
@@ -1276,7 +1285,7 @@
         positionSelect, autohideInput, carouselScaleSlider, badgeScaleSlider,
         historyScaleSlider, dockScaleSlider, fontSizeSlider, borderColorInput, bgColorInput,
         alwaysVisibleCheck, minTipInput, minGiftInput, sfxCheck,
-        wheelEnabledCheck, ttsCheck, wsUrlInput
+        wheelEnabledCheck, ttsCheck, speakerbotCheck, wsUrlInput
       ].forEach((el) => {
         el.addEventListener('input', () => {
           isWheelEnabled = wheelEnabledCheck.checked;
